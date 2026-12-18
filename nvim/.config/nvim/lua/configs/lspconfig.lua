@@ -4,7 +4,7 @@ local servers = {
     "html",
     "cssls",
     "emmet_language_server",
-    "tsgo",
+    "tsc",
     "eslint",
     "jsonls",
     "tailwindcss",

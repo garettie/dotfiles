@@ -1,0 +1,52 @@
+{
+  "profiles" : {
+    "defaults" : {
+      "colorScheme" : "Crush",
+      "font" : {
+        "face" : "Iosevka Nerd Font"
+      }
+    }
+  },
+  "schemes" : [
+    {
+      "background" : "#201F26",
+      "black" : "#2D2C36",
+      "blue" : "#6B50FF",
+      "brightBlack" : "#858392",
+      "brightBlue" : "#7272FF",
+      "brightCyan" : "#4FBEFE",
+      "brightGreen" : "#00FFB2",
+      "brightPurple" : "#FF84FF",
+      "brightRed" : "#FF6DAA",
+      "brightWhite" : "#F7F6FB",
+      "brightYellow" : "#E8FE96",
+      "cursorColor" : "#FF60FF",
+      "cyan" : "#00A4FF",
+      "foreground" : "#ECEBF0",
+      "green" : "#12C78F",
+      "name" : "Crush",
+      "purple" : "#FF60FF",
+      "red" : "#FF577D",
+      "selectionBackground" : "#6B50FF",
+      "white" : "#BFBCC8",
+      "yellow" : "#F5EF34"
+    }
+  ],
+  "theme" : "Crush",
+  "themes" : [
+    {
+      "name" : "Crush",
+      "tab" : {
+        "background" : "#201F26FF",
+        "unfocusedBackground" : "#201F26FF"
+      },
+      "tabRow" : {
+        "background" : "#201F26FF",
+        "unfocusedBackground" : "#201F26FF"
+      },
+      "window" : {
+        "applicationTheme" : "dark"
+      }
+    }
+  ]
+}

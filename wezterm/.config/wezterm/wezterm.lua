@@ -129,8 +129,25 @@ local function note_focus(window)
 		wezterm.GLOBAL.focused_window = -1
 	end
 end
+-- Claude calls every tab "Claude Code" until it has a topic, so put the project folder first:
+-- "✳ my-project", then "✳ my-project: the topic"
+local function claude_title(pane)
+	local glyph, topic = pane.title:match("^(%S+)%s+(.*)$")
+	local cwd = pane.current_working_dir
+	local folder = cwd and cwd.file_path:gsub("/+$", ""):match("([^/]+)$")
+	if not (glyph and folder) then
+		return pane.title
+	end
+	return glyph .. " " .. folder .. (topic ~= "Claude Code" and ": " .. topic or "")
+end
+
 wezterm.on("format-tab-title", function(tab, _, _, _, hover, max_width)
-	local title = tab.tab_title ~= "" and tab.tab_title or tab.active_pane.title
+	local title = tab.active_pane.title
+	if tab.tab_title ~= "" then
+		title = tab.tab_title
+	elseif claude_state(title) ~= "" then
+		title = claude_title(tab.active_pane)
+	end
 	local admin = title:find("^Administrator") ~= nil or title:find("^Admin") ~= nil
 	title = title:gsub("^Administrator:%s*", "Admin: "):gsub("%.exe$", "")
 	if tab.active_pane.is_zoomed then

@@ -1,0 +1,35 @@
+# Window borders for Windows 10 (GlazeWM's own only work on Windows 11).
+# Saves are picked up live. All options: https://github.com/lukeyou05/tacky-borders
+watch_config_changes: True
+enable_logging: True
+enable_ipc_server: False
+rendering_backend: V2
+
+global:
+  border_width: 2
+  border_offset: -1
+  border_radius: Auto
+  border_z_order: AboveWindow
+  follow_native_border: True
+  initialize_delay: 0
+  unminimize_delay: 0
+  active_color: "#FF60FF"   # Crush pink: the focused window
+  inactive_color: "#3A3943" # dark grey: everything else
+
+# Windows that should never get a border
+window_rules:
+  - match: Class
+    name: "Windows.UI.Core.CoreWindow"
+    enabled: False
+  - match: Class
+    name: "XamlExplorerHostIslandWindow"
+    enabled: False
+  - match: Process
+    name: "tacky-borders"
+    enabled: False
+  - match: Process
+    name: "zebar"
+    enabled: False
+  - match: Title
+    name: "Picture-in-Picture"
+    enabled: False

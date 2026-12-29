@@ -74,9 +74,11 @@ config.max_fps = 144
 config.audible_bell = "Disabled"
 config.scrollback_lines = 20000
 config.check_for_updates = false
--- Closing the whole window (GlazeWM's Alt+Shift+Q) always asks, whatever is running in it
+-- Closing the whole window (GlazeWM's Alt+Shift+Q) asks, except that update_close_prompt
+-- below turns this off while the window has just one split in one tab
 config.window_close_confirmation = "AlwaysPrompt"
 config.skip_close_confirmation_for_processes_named = {}
+config.status_update_interval = 250 -- how often (ms) that is checked
 
 -- Flat, tmux-style bar at the bottom (Zebar has the top)
 config.use_fancy_tab_bar = false
@@ -152,10 +154,24 @@ wezterm.on("format-tab-title", function(tab, _, _, _, hover, max_width)
 	}
 end)
 
+local function update_close_prompt(window)
+	local splits = 0
+	for _, tab in ipairs(window:mux_window():tabs()) do
+		splits = splits + #tab:panes()
+	end
+	local wanted = splits <= 1 and "NeverPrompt" or nil
+	local overrides = window:get_config_overrides() or {}
+	if overrides.window_close_confirmation ~= wanted then
+		overrides.window_close_confirmation = wanted
+		window:set_config_overrides(overrides)
+	end
+end
+
 -- The hint dims while the window isn't focused. That change is also what makes WezTerm
 -- redraw the tabs when you come back, which clears the ●.
 local function draw_status(window)
 	note_focus(window)
+	update_close_prompt(window)
 	window:set_right_status(wezterm.format({
 		{ Foreground = { Color = window:is_focused() and ui.key or ui.muted } },
 		{ Text = "ctrl+shift+?" },

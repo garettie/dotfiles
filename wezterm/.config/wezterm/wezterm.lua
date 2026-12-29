@@ -468,4 +468,21 @@ config.mouse_bindings = {
 	},
 }
 
+-- Ctrl+click opens links, also in programs that handle the mouse themselves (Claude Code).
+-- The press is swallowed so the program doesn't see half a click.
+for _, reporting in ipairs({ true, false }) do
+	table.insert(config.mouse_bindings, {
+		event = { Down = { streak = 1, button = "Left" } },
+		mods = "CTRL",
+		mouse_reporting = reporting,
+		action = act.Nop,
+	})
+	table.insert(config.mouse_bindings, {
+		event = { Up = { streak = 1, button = "Left" } },
+		mods = "CTRL",
+		mouse_reporting = reporting,
+		action = act.OpenLinkAtMouseCursor,
+	})
+end
+
 return config

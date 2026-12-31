@@ -1,0 +1,42 @@
+#!/usr/bin/python3 -IS
+# Shows the current Dux wallpaper with swaybg while Dux Shell is still loading at login.
+# dux-start runs this and stops it once Dux has drawn its own.
+# Generated wallpapers (Material presets) have no file, so a saved picture is used:
+#   dux-login-wallpaper --key    name that picture must have in ~/.local/state/dux-login-wallpaper/
+import hashlib, json, os, sys
+
+home = os.path.expanduser("~")
+state = os.environ.get("XDG_STATE_HOME") or home + "/.local/state"
+config = os.environ.get("XDG_CONFIG_HOME") or home + "/.config"
+
+
+def load(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+session, settings = load(state + "/dms/session.json"), load(config + "/dms/settings.json")
+parts = [session.get(k) for k in ("materialWallpapers", "materialWallpaperProfiles", "isLightMode")]
+parts += [settings.get(k) for k in ("currentThemeName", "customThemeFile")]
+key = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
+if "--key" in sys.argv:
+    print(key)
+    sys.exit()
+
+path = session.get("wallpaperPath") or ""
+saved = f"{state}/dux-login-wallpaper/{key}.png"
+if path.startswith("#"):
+    args = ["-c", path[:7]]
+elif path.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and os.path.isfile(path):
+    args = ["-i", path, "-m", "fill"]
+elif not path and os.path.isfile(saved):
+    args = ["-i", saved, "-m", "fill"]
+else:
+    args = ["-c", "#141218"]
+try:
+    os.execvp("swaybg", ["swaybg"] + args)
+except OSError:
+    sys.exit("swaybg is not installed")

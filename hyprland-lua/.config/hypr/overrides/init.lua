@@ -1,5 +1,5 @@
--- My settings on top of CachyOS's stock Hyprland config (cachyos-hypr-noctalia).
--- Written for Hyprland 0.57 and Noctalia v5.
+-- My settings on top of CachyOS's stock Hyprland config.
+-- Written for Hyprland 0.57 and Dux Shell 2.2.
 --
 -- Install:
 --   cd ~/dotfiles && stow hyprland-lua

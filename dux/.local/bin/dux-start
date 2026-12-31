@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Starts Dux Shell at login (called from ~/.config/hypr/config/autostart.lua).
+# Dux needs about a second to draw. Until then swaybg shows the same wallpaper instead of black.
+filler=''
+if command -v swaybg >/dev/null; then "${0%/*}/dux-login-wallpaper" >/dev/null 2>&1 & filler=$!; fi
+
+# Do not wait for uwsm to finish setting up the session; Dux only needs these variables.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP 2>/dev/null
+systemctl --user start --job-mode=ignore-dependencies dms.service || systemctl --user start dms.service
+
+if [ -n "$filler" ]; then
+  for _ in $(seq 50); do hyprctl layers | grep -q "namespace: quickshell" && break; sleep 0.1; done
+  sleep 0.5; kill "$filler" 2>/dev/null
+fi
+systemctl --user start dsearch.service dcal.service 2>/dev/null   # file search and calendar reminders

@@ -12,3 +12,7 @@ hl.config({
         },
     },
 })
+
+-- Use the normal cursor theme from ~/.config/uwsm/env (XCURSOR_THEME). With Hyprland's own cursor format on,
+-- it picks the only theme installed in that format, Bibata-Modern-Ice, when the chosen one isn't available in it.
+hl.config({ cursor = { enable_hyprcursor = false } })

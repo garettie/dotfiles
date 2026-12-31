@@ -1,0 +1,12 @@
+{
+    "id": "charmFollow",
+    "name": "Charm wallpapers",
+    "description": "Picking a Charm wallpaper switches the whole theme to its colour",
+    "version": "1.0.0",
+    "author": "charm-theme",
+    "type": "daemon",
+    "capabilities": ["wallpaper"],
+    "component": "./CharmFollow.qml",
+    "icon": "palette",
+    "permissions": []
+}

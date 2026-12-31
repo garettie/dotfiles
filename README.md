@@ -29,6 +29,11 @@ cp ~/.config/hypr/dms/*.lua ~/dotfiles/dux/copied/hypr-dms/
 
 ## charm-theme
 
+Pick a Charm wallpaper in Dux and the whole theme follows its colour. The three wallpapers are in `~/.config/dms/charm/wallpapers`.
+A small Dux plugin (`plugin/`, listed as "Charm wallpapers" in Dux's plugin settings) does this. Any other wallpaper leaves the colours alone.
+
+The same from a terminal:
+
 ```sh
 charm-theme green | magenta | purple   # change the accent
 charm-theme full | palette             # everything, or colours only

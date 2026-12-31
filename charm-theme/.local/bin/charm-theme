@@ -8,10 +8,11 @@
 
   charm-theme purple | magenta | green     change the accent, keeping the current mode
 
+Picking a Charm wallpaper in Dux changes the accent too (a small Dux plugin runs: charm-theme follow).
 Accents can be combined with a mode: charm-theme palette green
 Add --no-wallpaper to leave the wallpaper alone.
 Colours: ~/.local/share/charm-theme/build.py   Originals: ~/.local/share/charm-theme/original/"""
-import json, os, re, signal, subprocess, sys, time
+import fcntl, json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path.home()
@@ -19,11 +20,12 @@ ROOT = HOME / ".local/share/charm-theme"
 ACCENTS = {"purple": "purple", "magenta": "pink", "green": "green"}      # name -> closest GNOME accent
 FILES, ORIG, STATE = ROOT / "files", ROOT / "original/files", ROOT / "state.json"
 CFG = HOME / ".config"
-WALL = CFG / "dms/charm/wallpaper.png"
+WALLS = {a: CFG / f"dms/charm/wallpapers/charm-{a}.png" for a in ACCENTS}    # one folder, so Dux's picker shows all three
+PLUGIN, PLUGIN_ID, PLUGIN_SETTINGS = CFG / "dms/plugins/CharmFollow", "charmFollow", CFG / "dms/plugin_settings.json"
 
 # New files: source in files/ -> where it goes. They live in ~/.config/dms so the login screen may read them.
 INSTALL = {
-    "dux-theme.json": CFG / "dms/charm/theme.json", "wallpaper.png": WALL,
+    "dux-theme.json": CFG / "dms/charm/theme.json",
     "kitty.conf": CFG / "kitty/themes/charm.conf", "alacritty.toml": CFG / "alacritty/themes/charm.toml",
     "btop.theme": CFG / "btop/themes/charm.theme", "cava": CFG / "cava/themes/charm", "rmpc.ron": CFG / "rmpc/themes/charm.ron",
     "yazi/flavor.toml": CFG / "yazi/flavors/charm.yazi/flavor.toml", "yazi/tmtheme.xml": CFG / "yazi/flavors/charm.yazi/tmtheme.xml",
@@ -33,6 +35,11 @@ INSTALL = {
     "hypr-charm.lua": CFG / "hypr/charm.lua", "glow.json": CFG / "glow/charm.json", "glow.yml": CFG / "glow/glow.yml",
     "fish-charm.fish": CFG / "fish/conf.d/charm.fish",
 }
+
+def installs(accent):
+    """Every file to put in place, as (source, target)."""
+    return ([(FILES / accent / src, dst) for src, dst in INSTALL.items()] + [(FILES / a / "wallpaper.png", dst) for a, dst in WALLS.items()]
+            + [(ROOT / "plugin" / f, PLUGIN / f) for f in ("plugin.json", "CharmFollow.qml")])
 
 # Small edits in files you own: (file, original text, Charm text). Restoring swaps them back.
 EDITS = [
@@ -148,6 +155,22 @@ def flatpak_off(state):
         if read(p) != was["after"]: note(f"{app}: its Flatpak permissions changed since, left alone"); continue
         p.unlink() if was["before"] is None else save(p, was["before"])
 
+def plugin_on():
+    if plugin_enabled(): return
+    dux("plugin-scan", "scan")
+    for _ in range(10):                              # the scan takes a moment
+        if PLUGIN_ID in (dux("plugins", "list") or ""): break
+        time.sleep(.3)
+    dux("plugins", "enable", PLUGIN_ID); time.sleep(.3)
+    if not plugin_enabled(): note("Dux did not turn on the wallpaper plugin. Turn on 'Charm wallpapers' in Dux Settings, Plugins")
+def plugin_enabled():
+    try: return bool(json.loads(read(PLUGIN_SETTINGS) or "{}").get(PLUGIN_ID, {}).get("enabled"))
+    except ValueError: return False
+def plugin_off():
+    dux("plugins", "disable", PLUGIN_ID); time.sleep(.5)
+    data = json.loads(read(PLUGIN_SETTINGS) or "{}")
+    if data.pop(PLUGIN_ID, None) is not None: PLUGIN_SETTINGS.write_text(json.dumps(data, indent=2) + "\n") if data else PLUGIN_SETTINGS.unlink()
+
 def reload_apps():
     run("hyprctl", "reload")
     for name, sig in (("kitty", signal.SIGUSR1), ("cava", signal.SIGUSR2)):
@@ -164,16 +187,16 @@ def apply(mode, accent, wallpaper):
         if any(v is None for v in before.values()): sys.exit("Dux Shell is not answering. Start it first (systemctl --user start dms), then try again.")
         state = {"dux_before": before, "wallpaper_before": dux("wallpaper", "get") or "", "accent_before": gsettings("accent-color"), "created": []}
         STATE.write_text(json.dumps(state, indent=1))
-    for src, dst in INSTALL.items():
-        if dst == WALL and not wallpaper: continue
+    shown, redraw = dux("wallpaper", "get"), False
+    for src, dst in installs(accent):
         if str(dst) not in state["created"]:
             if os.path.lexists(dst): note(f"{dst} already existed, left alone"); continue
             state["created"].append(str(dst)); STATE.write_text(json.dumps(state, indent=1))
         dst.parent.mkdir(parents=True, exist_ok=True)
-        data = (files / src).read_bytes()
+        data = src.read_bytes()
         if not dst.exists() or dst.read_bytes() != data:
             dst.write_bytes(data)
-            if dst == WALL and dux("wallpaper", "get") == str(WALL): dux("wallpaper", "clear")   # same path, so make Dux reload it
+            redraw |= str(dst) == shown
     for e in EDITS: swap(*e)
     state.setdefault("font_before", gsettings("font-name")); STATE.write_text(json.dumps(state, indent=1))
     for rel, old, new in FONT_EDITS: swap(rel, old, new) if mode == "full" else swap(rel, new, old)
@@ -199,8 +222,10 @@ def apply(mode, accent, wallpaper):
     flatpak_on(state)
     dux_set(COLOURS)
     dux_set(STYLE if mode == "full" else {k: state["dux_before"][k] for k in STYLE})
-    if wallpaper: dux("wallpaper", "set", str(WALL))
-    state |= {"mode": mode, "accent": accent, "wallpaper": wallpaper}; STATE.write_text(json.dumps(state, indent=1))
+    state |= {"mode": mode, "accent": accent}; STATE.write_text(json.dumps(state, indent=1))
+    if redraw: dux("wallpaper", "clear")             # the picture changed but not its path, so make Dux load it again
+    if wallpaper or redraw: dux("wallpaper", "set", str(WALLS[accent]) if wallpaper else shown)
+    plugin_on()
     reload_apps()
     print(f"Charm is on: {mode}, {accent}.")
 
@@ -208,7 +233,8 @@ def restore():
     state = load_state()
     if not state.get("mode") and not state.get("created"): return print("Charm is not applied, nothing to restore.")
     before = state["dux_before"]
-    if dux("wallpaper", "get") == str(WALL):
+    plugin_off()
+    if dux("wallpaper", "get") in map(str, WALLS.values()):
         dux("wallpaper", "set", state["wallpaper_before"]) if state["wallpaper_before"] else dux("wallpaper", "clear")
     dux_set({k: before[k] for k in ("fixedRadius", "radiusMode", "fontFamily", "dankLauncherV2BorderEnabled", "currentThemeCategory", "currentThemeName", "customThemeFile")})
     time.sleep(1.5)                                  # let Dux finish saving before tidying keys it had not stored before
@@ -232,8 +258,17 @@ def restore():
         f.unlink(missing_ok=True)
         try: f.parent.rmdir()                        # only succeeds on folders that are now empty
         except OSError: pass
+    for d in (CFG / "dms/charm", PLUGIN.parent):
+        try: d.rmdir()
+        except OSError: pass
     STATE.unlink()
     reload_apps()
+
+def follow():
+    """Run by the Dux plugin on every wallpaper change: match the accent to the wallpaper, if it is a Charm one."""
+    state = load_state(); shown = dux("wallpaper", "get")
+    accent = next((a for a, p in WALLS.items() if str(p) == shown), None)
+    if state.get("mode") and accent and accent != state.get("accent"): apply(None, accent, False)
 
 def status():
     state = load_state(); mode = state.get("mode")
@@ -242,9 +277,9 @@ def status():
     if mode:
         want = {**COLOURS, **(STYLE if mode == "full" else {k: state["dux_before"][k] for k in STYLE})}
         checks = [(f"Dux {k}", dux_get(k) == v) for k, v in want.items()]
-        files = FILES / state.get("accent", "purple")
-        checks += [(str(dst).replace(str(HOME), "~"), dst.exists() and dst.read_bytes() == (files / src).read_bytes())
-                   for src, dst in INSTALL.items() if str(dst) in state["created"] and (dst != WALL or state.get("wallpaper", True))]
+        checks += [(str(dst).replace(str(HOME), "~"), dst.exists() and dst.read_bytes() == src.read_bytes())
+                   for src, dst in installs(state.get("accent", "purple")) if str(dst) in state["created"]]
+        checks += [("Dux wallpaper plugin is on", plugin_enabled())]
         checks += [(f"~/.config/{r}", n in (read(CFG / r) or "")) for r, _, n in EDITS + (FONT_EDITS if mode == "full" else [])]
         checks += [("GTK font", gsettings("font-name") == (f"{FONT} 11" if mode == "full" else state["font_before"]))]
         checks += [("Hyprland loads charm.lua", HYPR_LINE.strip() in read(CFG / "hypr/hyprland.lua")), ("GTK 4 loads charm.css", read(CFG / "gtk-4.0/gtk.css") == GTK4)]
@@ -260,6 +295,8 @@ if __name__ == "__main__":
     args = set(sys.argv[1:]); wallpaper = "--no-wallpaper" not in args; args.discard("--no-wallpaper")
     modes, accents = args & {"full", "palette"}, args & set(ACCENTS)
     changed = False
+    if args != {"status"}: lock = open(ROOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)     # one change at a time
+    if args == {"follow"}: follow(); sys.exit()
     if args == {"status"}: sys.exit(1 if status() else 0)
     elif args == {"restore"}: restore(); print("Restored."); changed = True
     elif args and args == modes | accents and len(modes) < 2 and len(accents) < 2:

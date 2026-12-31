@@ -1,0 +1,96 @@
+/* Charm (CharmTone) - made by charm-theme */
+@define-color accent_bg_color #0a795c;
+@define-color accent_fg_color #fffaf1;
+@define-color destructive_bg_color #ff577d;
+@define-color destructive_fg_color #201f26;
+@define-color error_bg_color #ff577d;
+@define-color error_fg_color #201f26;
+@define-color success_bg_color #12c78f;
+@define-color success_fg_color #201f26;
+@define-color warning_bg_color #e8fe96;
+@define-color warning_fg_color #201f26;
+@define-color window_bg_color #201f26;
+@define-color window_fg_color #ecebf0;
+@define-color view_bg_color #201f26;
+@define-color view_fg_color #ecebf0;
+@define-color headerbar_bg_color #2d2c36;
+@define-color headerbar_fg_color #ecebf0;
+@define-color popover_bg_color #2d2c36;
+@define-color popover_fg_color #ecebf0;
+@define-color card_bg_color #2d2c36;
+@define-color card_fg_color #ecebf0;
+@define-color dialog_bg_color #2d2c36;
+@define-color dialog_fg_color #ecebf0;
+@define-color overview_bg_color #2d2c36;
+@define-color overview_fg_color #ecebf0;
+@define-color sidebar_bg_color #2d2c36;
+@define-color sidebar_fg_color #ecebf0;
+@define-color secondary_sidebar_bg_color #201f26;
+@define-color secondary_sidebar_fg_color #ecebf0;
+@define-color thumbnail_bg_color #3a3943;
+@define-color thumbnail_fg_color #ecebf0;
+@define-color accent_color #12c78f;
+@define-color destructive_color #ff577d;
+@define-color error_color #ff577d;
+@define-color success_color #00ffb2;
+@define-color warning_color #e8fe96;
+@define-color headerbar_backdrop_color #201f26;
+@define-color sidebar_backdrop_color #201f26;
+@define-color sidebar_border_color #201f26;
+@define-color headerbar_border_color #ecebf0;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color theme_unfocused_fg_color @window_fg_color;
+@define-color theme_unfocused_text_color @view_fg_color;
+@define-color theme_unfocused_bg_color @window_bg_color;
+@define-color theme_unfocused_base_color @window_bg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+
+:root {
+  --accent-bg-color: #0a795c;
+  --accent-fg-color: #fffaf1;
+  --destructive-bg-color: #ff577d;
+  --destructive-fg-color: #201f26;
+  --error-bg-color: #ff577d;
+  --error-fg-color: #201f26;
+  --success-bg-color: #12c78f;
+  --success-fg-color: #201f26;
+  --warning-bg-color: #e8fe96;
+  --warning-fg-color: #201f26;
+  --window-bg-color: #201f26;
+  --window-fg-color: #ecebf0;
+  --view-bg-color: #201f26;
+  --view-fg-color: #ecebf0;
+  --headerbar-bg-color: #2d2c36;
+  --headerbar-fg-color: #ecebf0;
+  --popover-bg-color: #2d2c36;
+  --popover-fg-color: #ecebf0;
+  --card-bg-color: #2d2c36;
+  --card-fg-color: #ecebf0;
+  --dialog-bg-color: #2d2c36;
+  --dialog-fg-color: #ecebf0;
+  --overview-bg-color: #2d2c36;
+  --overview-fg-color: #ecebf0;
+  --sidebar-bg-color: #2d2c36;
+  --sidebar-fg-color: #ecebf0;
+  --secondary-sidebar-bg-color: #201f26;
+  --secondary-sidebar-fg-color: #ecebf0;
+  --thumbnail-bg-color: #3a3943;
+  --thumbnail-fg-color: #ecebf0;
+  --accent-color: #12c78f;
+  --destructive-color: #ff577d;
+  --error-color: #ff577d;
+  --success-color: #00ffb2;
+  --warning-color: #e8fe96;
+  --headerbar-backdrop-color: #201f26;
+  --sidebar-backdrop-color: #201f26;
+  --sidebar-border-color: #201f26;
+  --headerbar-border-color: #ecebf0;
+}
+
+/* accent on selected rows, sidebar icons and selected files */
+.navigation-sidebar > row:selected, .navigation-sidebar > row:selected:hover { background-color: #2d514e; color: #ecebf0; }
+.navigation-sidebar > row image { color: #4ebea0; opacity: 1; }
+.navigation-sidebar > row:selected image, .navigation-sidebar > row button image { color: #ecebf0; }
+gridview > child:selected, columnview > listview > row:selected { background-color: #2d514e; color: #ecebf0; }

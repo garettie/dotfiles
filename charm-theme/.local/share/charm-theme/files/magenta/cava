@@ -1,0 +1,14 @@
+# Charm (CharmTone) - made by charm-theme
+[color]
+background = default
+foreground = '#ff4fbf'
+
+gradient = 1
+gradient_color_1 = '#9c35e1'
+gradient_color_2 = '#c337e0'
+gradient_color_3 = '#f947e3'
+gradient_color_4 = '#ff4fbf'
+gradient_color_5 = '#ff388b'
+gradient_color_6 = '#ff6daa'
+gradient_color_7 = '#ff7f90'
+gradient_color_8 = '#ff937d'

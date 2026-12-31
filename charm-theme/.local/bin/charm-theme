@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Charm look for this desktop, based on charm.land and CharmTone.
+
+  charm-theme full       Charm colours plus styling (10px corners, CommitMono in Dux, GTK and Qt)
+  charm-theme palette    Charm colours only, stock Dux shapes and fonts
+  charm-theme restore    put everything back the way it was before
+  charm-theme status     show the current mode and check every piece
+
+  charm-theme purple | magenta | green     change the accent, keeping the current mode
+
+Accents can be combined with a mode: charm-theme palette green
+Add --no-wallpaper to leave the wallpaper alone.
+Colours: ~/.local/share/charm-theme/build.py   Originals: ~/.local/share/charm-theme/original/"""
+import json, os, re, signal, subprocess, sys, time
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = HOME / ".local/share/charm-theme"
+ACCENTS = {"purple": "purple", "magenta": "pink", "green": "green"}      # name -> closest GNOME accent
+FILES, ORIG, STATE = ROOT / "files", ROOT / "original/files", ROOT / "state.json"
+CFG = HOME / ".config"
+WALL = CFG / "dms/charm/wallpaper.png"
+
+# New files: source in files/ -> where it goes. They live in ~/.config/dms so the login screen may read them.
+INSTALL = {
+    "dux-theme.json": CFG / "dms/charm/theme.json", "wallpaper.png": WALL,
+    "kitty.conf": CFG / "kitty/themes/charm.conf", "alacritty.toml": CFG / "alacritty/themes/charm.toml",
+    "btop.theme": CFG / "btop/themes/charm.theme", "cava": CFG / "cava/themes/charm", "rmpc.ron": CFG / "rmpc/themes/charm.ron",
+    "yazi/flavor.toml": CFG / "yazi/flavors/charm.yazi/flavor.toml", "yazi/tmtheme.xml": CFG / "yazi/flavors/charm.yazi/tmtheme.xml",
+    "yazi/LICENSE": CFG / "yazi/flavors/charm.yazi/LICENSE",
+    "gtk3.css": CFG / "gtk-3.0/charm.css", "gtk4.css": CFG / "gtk-4.0/charm.css",
+    "qt6ct.conf": CFG / "qt6ct/colors/charm.conf", "kde.colors": HOME / ".local/share/color-schemes/Charm.colors",
+    "hypr-charm.lua": CFG / "hypr/charm.lua", "glow.json": CFG / "glow/charm.json", "glow.yml": CFG / "glow/glow.yml",
+    "fish-charm.fish": CFG / "fish/conf.d/charm.fish",
+}
+
+# Small edits in files you own: (file, original text, Charm text). Restoring swaps them back.
+EDITS = [
+    ("kitty/kitty.conf", "include themes/rose-pine.conf", "include themes/charm.conf"),
+    ("alacritty/alacritty.toml", "themes/rose-pine.toml", "themes/charm.toml"),
+    ("btop/btop.conf", 'color_theme = "rose-pine"', 'color_theme = "charm"'),
+    ("cava/config", 'theme = "rose-pine"', 'theme = "charm"'),
+    ("rmpc/config.ron", 'theme: "theme"', 'theme: "charm"'),
+    ("yazi/theme.toml", 'dark  = "noctalia"', 'dark  = "charm"'),
+    ("yazi/theme.toml", 'light = "noctalia"', 'light = "charm"'),
+    ("gtk-3.0/gtk.css", '@import url("rose-pine.css");', '@import url("charm.css");'),
+    ("qt6ct/qt6ct.conf", "colors/rose-pine.conf", "colors/charm.conf"),
+    ("dolphinrc", "ColorScheme=rose-pine", "ColorScheme=Charm"),            # KDE apps can pin their own scheme
+    ("easyeffectsrc", "ColorScheme=rose-pine", "ColorScheme=Charm"),
+]
+FONT, QT_FONT = "CommitMono Nerd Font", ",-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"
+FONT_EDITS = [                                       # full mode only
+    ("gtk-3.0/settings.ini", "gtk-font-name=Adwaita Sans 11", f"gtk-font-name={FONT} 11"),
+    ("gtk-4.0/settings.ini", "gtk-font-name=Adwaita Sans 11", f"gtk-font-name={FONT} 11"),
+    ("qt6ct/qt6ct.conf", f'fixed="DejaVu LGC Sans,12{QT_FONT}"', f'fixed="{FONT},11{QT_FONT}"'),
+    ("qt6ct/qt6ct.conf", f'general="DejaVu LGC Sans,12{QT_FONT}"', f'general="{FONT},11{QT_FONT}"'),
+]
+# Flatpak apps can't see your theme files unless they are allowed to read them.
+OVERRIDES = HOME / ".local/share/flatpak/overrides"
+FLATPAK = {
+    "com.github.tchx84.Flatseal": ["--filesystem=xdg-config/gtk-4.0:ro"],
+    "com.rtosta.zapzap": ["--filesystem=xdg-config/kdeglobals:ro", "--env=QT_QPA_PLATFORMTHEME=kde"],
+}
+# Icons: Papirus with folders in the accent colour, built by icons.py. Linked into place, unlinked on restore.
+ICONS, ICON_DIR = ROOT / "icons", HOME / ".local/share/icons"
+LINKS = ["Papirus", "Papirus-Dark"] + [f"Charm-{a}" for a in ACCENTS]
+ICON_KEYS = [("gtk-3.0/settings.ini", "gtk-icon-theme-name"), ("gtk-4.0/settings.ini", "gtk-icon-theme-name"), ("qt6ct/qt6ct.conf", "icon_theme")]
+HYPR_LINE = '\nrequire("charm") -- added by charm-theme\n'
+ALA_NOTE = "# charm-theme: the colours that were here overrode the imported theme. 'charm-theme restore' puts them back.\n\n"
+GTK4 = '/* made by charm-theme */\n@import url("file:///usr/share/themes/adw-gtk3-dark/gtk-4.0/gtk.css");\n@import url("charm.css");\n'
+
+COLOURS = {"currentThemeCategory": "custom", "customThemeFile": str(CFG / "dms/charm/theme.json"), "currentThemeName": "custom"}
+STYLE = {"fixedRadius": 10, "radiusMode": "fixed", "fontFamily": "CommitMono Nerd Font", "dankLauncherV2BorderEnabled": True}
+
+notes = []
+def note(text): notes.append(text)
+def run(*cmd):
+    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired): return None
+    return r.stdout.strip() if r.returncode == 0 else None
+def read(p): return p.read_text() if p.exists() else None
+def save(p, text):
+    if read(p) != text: p.write_text(text)          # writes through symlinks into ~/dotfiles
+def load_state(): return json.loads(read(STATE) or "{}")
+
+def swap(rel, old, new):
+    p = CFG / rel; text = read(p)
+    if text is None: return note(f"{rel}: file is missing, skipped")
+    if new in text: return
+    if old not in text: return note(f"{rel}: could not find {old!r}, left alone")
+    save(p, text.replace(old, new, 1))
+
+def get_key(text, key): m = re.search(rf"(?m)^{key}=(.*)$", text or ""); return m and m[1]
+def set_key(rel, key, value):
+    p = CFG / rel; text = read(p)
+    if get_key(text, key) is None: return note(f"{rel}: no {key} line, left alone")
+    save(p, re.sub(rf"(?m)^{key}=.*$", lambda _: f"{key}={value}", text, count=1))
+
+def alacritty_block():
+    text = (ORIG / ".config/alacritty/alacritty.toml").read_text()
+    return text[text.index("[colors.primary]"):text.index("[selection]")]
+
+def kde_colours(source):
+    """Swap only the colour and icon sections and scheme name in kdeglobals; every other setting stays."""
+    split = lambda t: re.split(r"(?m)^(?=\[)", t)
+    ours = lambda s: s.startswith(("[Colors:", "[ColorEffects:", "[WM]", "[Icons]"))
+    p = CFG / "kdeglobals"; now, new = split(read(p) or "[General]\n"), split(source)
+    name = {k: re.search(rf"(?m)^{k}=.*$", source) for k in ("ColorScheme", "Name")}
+    keep = [s for s in now if not ours(s)]
+    for i, s in enumerate(keep):
+        if s.startswith("[General]"):
+            for k, m in name.items(): s = re.sub(rf"(?m)^{k}=.*$", m[0] if m else "", s)
+            keep[i] = s
+    save(p, "".join(s.rstrip("\n") + "\n\n" for s in keep + [s for s in new if ours(s)] if s.strip()).rstrip("\n") + "\n")
+
+# ---------------------------------------------------------------- Dux Shell
+def dux(*args): return run("dms", "ipc", "call", *args)
+def dux_get(key):
+    out = dux("settings", "get", key)
+    try: return json.loads(out)
+    except (TypeError, ValueError): return None
+def dux_file(change):
+    p = CFG / "dms/settings.json"; data = json.loads(read(p) or "{}"); change(data)
+    p.write_text(json.dumps(data, indent=2) + "\n")
+def dux_set(values):
+    for k, v in values.items():
+        if dux_get(k) == v: continue
+        text = str(v).lower() if isinstance(v, bool) else str(v)
+        if dux("settings", "set", k, text) != "SETTINGS_SET_SUCCESS":
+            note(f"Dux did not accept {k}; wrote it to its settings file instead")
+            dux_file(lambda d: d.__setitem__(k, v))
+
+def gsettings(key, value=None):
+    base = "org.gnome.desktop.interface"
+    return run("gsettings", "set", base, key, value) if value else (run("gsettings", "get", base, key) or "").strip("'")
+
+def flatpak_on(state):
+    done = state.setdefault("flatpak", {})
+    for app, args in FLATPAK.items():
+        if app in done or run("flatpak", "info", app) is None: continue
+        before = read(OVERRIDES / app)
+        if run("flatpak", "override", "--user", *args, app) is None: note(f"{app}: Flatpak did not accept the theme access"); continue
+        done[app] = {"before": before, "after": read(OVERRIDES / app)}
+    STATE.write_text(json.dumps(state, indent=1))
+def flatpak_off(state):
+    for app, was in state.get("flatpak", {}).items():
+        p = OVERRIDES / app
+        if read(p) != was["after"]: note(f"{app}: its Flatpak permissions changed since, left alone"); continue
+        p.unlink() if was["before"] is None else save(p, was["before"])
+
+def reload_apps():
+    run("hyprctl", "reload")
+    for name, sig in (("kitty", signal.SIGUSR1), ("cava", signal.SIGUSR2)):
+        for pid in (run("pgrep", "-x", "-u", str(os.getuid()), name) or "").split(): os.kill(int(pid), sig)
+
+# ---------------------------------------------------------------- commands
+def apply(mode, accent, wallpaper):
+    state = load_state()
+    mode = mode or state.get("mode") or "full"; accent = accent or state.get("accent") or "purple"
+    files = FILES / accent
+    if not (ROOT / "original/manifest.json").exists(): sys.exit("The saved originals are missing, so nothing was changed.")
+    if not state.get("mode"):
+        before = {k: dux_get(k) for k in (*COLOURS, *STYLE)}
+        if any(v is None for v in before.values()): sys.exit("Dux Shell is not answering. Start it first (systemctl --user start dms), then try again.")
+        state = {"dux_before": before, "wallpaper_before": dux("wallpaper", "get") or "", "accent_before": gsettings("accent-color"), "created": []}
+        STATE.write_text(json.dumps(state, indent=1))
+    for src, dst in INSTALL.items():
+        if dst == WALL and not wallpaper: continue
+        if str(dst) not in state["created"]:
+            if os.path.lexists(dst): note(f"{dst} already existed, left alone"); continue
+            state["created"].append(str(dst)); STATE.write_text(json.dumps(state, indent=1))
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        data = (files / src).read_bytes()
+        if not dst.exists() or dst.read_bytes() != data:
+            dst.write_bytes(data)
+            if dst == WALL and dux("wallpaper", "get") == str(WALL): dux("wallpaper", "clear")   # same path, so make Dux reload it
+    for e in EDITS: swap(*e)
+    state.setdefault("font_before", gsettings("font-name")); STATE.write_text(json.dumps(state, indent=1))
+    for rel, old, new in FONT_EDITS: swap(rel, old, new) if mode == "full" else swap(rel, new, old)
+    gsettings("font-name", f"{FONT} 11" if mode == "full" else state["font_before"])
+    swap("alacritty/alacritty.toml", alacritty_block(), ALA_NOTE)
+    for name in LINKS:
+        dst = ICON_DIR / name
+        if not (ICONS / name).exists(): continue      # Papirus may come from the system package instead
+        if str(dst) not in state["created"]:
+            if os.path.lexists(dst): note(f"{dst} already existed, left alone"); continue
+            state["created"].append(str(dst)); STATE.write_text(json.dumps(state, indent=1))
+        if not dst.is_symlink(): dst.parent.mkdir(parents=True, exist_ok=True); dst.symlink_to(ICONS / name)
+    state.setdefault("icons_before", gsettings("icon-theme")); STATE.write_text(json.dumps(state, indent=1))
+    for rel, key in ICON_KEYS: set_key(rel, key, f"Charm-{accent}")
+    gsettings("icon-theme", f"Charm-{accent}")
+    kde_colours((files / "kde.colors").read_text() + f"\n[Icons]\nTheme=Charm-{accent}\n")
+    p = CFG / "gtk-4.0/gtk.css"
+    if p.is_symlink(): p.unlink()
+    save(p, GTK4)
+    p = CFG / "hypr/hyprland.lua"; text = read(p)
+    if HYPR_LINE.strip() not in text: save(p, text.rstrip("\n") + "\n" + HYPR_LINE)
+    gsettings("accent-color", ACCENTS[accent])
+    flatpak_on(state)
+    dux_set(COLOURS)
+    dux_set(STYLE if mode == "full" else {k: state["dux_before"][k] for k in STYLE})
+    if wallpaper: dux("wallpaper", "set", str(WALL))
+    state |= {"mode": mode, "accent": accent, "wallpaper": wallpaper}; STATE.write_text(json.dumps(state, indent=1))
+    reload_apps()
+    print(f"Charm is on: {mode}, {accent}.")
+
+def restore():
+    state = load_state()
+    if not state.get("mode") and not state.get("created"): return print("Charm is not applied, nothing to restore.")
+    before = state["dux_before"]
+    if dux("wallpaper", "get") == str(WALL):
+        dux("wallpaper", "set", state["wallpaper_before"]) if state["wallpaper_before"] else dux("wallpaper", "clear")
+    dux_set({k: before[k] for k in ("fixedRadius", "radiusMode", "fontFamily", "dankLauncherV2BorderEnabled", "currentThemeCategory", "currentThemeName", "customThemeFile")})
+    time.sleep(1.5)                                  # let Dux finish saving before tidying keys it had not stored before
+    stored = json.loads((ORIG / ".config/dms/settings.json").read_text())
+    dux_file(lambda d: [d.pop(k, None) for k in before if k not in stored])
+    for rel, old, new in EDITS + FONT_EDITS: swap(rel, new, old)
+    if state.get("font_before"): gsettings("font-name", state["font_before"])
+    swap("alacritty/alacritty.toml", ALA_NOTE, alacritty_block())
+    kde_colours((ORIG / ".config/kdeglobals").read_text())
+    p = CFG / "hypr/hyprland.lua"; save(p, read(p).replace("\n" + HYPR_LINE, "\n").replace(HYPR_LINE, ""))
+    p = CFG / "gtk-4.0/gtk.css"
+    if read(p) == GTK4 and not p.is_symlink():
+        link = json.loads((ROOT / "original/manifest.json").read_text())["files"][".config/gtk-4.0/gtk.css"]["link"]
+        p.unlink(); p.symlink_to(link)
+    flatpak_off(state)
+    for rel, key in ICON_KEYS:
+        if (get_key(read(CFG / rel), key) or "").startswith("Charm-"): set_key(rel, key, get_key(read(ORIG / ".config" / rel), key))
+    if state.get("icons_before") and gsettings("icon-theme").startswith("Charm-"): gsettings("icon-theme", state["icons_before"])
+    if state.get("accent_before"): gsettings("accent-color", state["accent_before"])
+    for f in map(Path, state["created"]):
+        f.unlink(missing_ok=True)
+        try: f.parent.rmdir()                        # only succeeds on folders that are now empty
+        except OSError: pass
+    STATE.unlink()
+    reload_apps()
+
+def status():
+    state = load_state(); mode = state.get("mode")
+    print("Mode:", f"{mode}, {state.get('accent', 'purple')}" if mode else "original (Charm is not applied)")
+    bad = 0
+    if mode:
+        want = {**COLOURS, **(STYLE if mode == "full" else {k: state["dux_before"][k] for k in STYLE})}
+        checks = [(f"Dux {k}", dux_get(k) == v) for k, v in want.items()]
+        files = FILES / state.get("accent", "purple")
+        checks += [(str(dst).replace(str(HOME), "~"), dst.exists() and dst.read_bytes() == (files / src).read_bytes())
+                   for src, dst in INSTALL.items() if str(dst) in state["created"] and (dst != WALL or state.get("wallpaper", True))]
+        checks += [(f"~/.config/{r}", n in (read(CFG / r) or "")) for r, _, n in EDITS + (FONT_EDITS if mode == "full" else [])]
+        checks += [("GTK font", gsettings("font-name") == (f"{FONT} 11" if mode == "full" else state["font_before"]))]
+        checks += [("Hyprland loads charm.lua", HYPR_LINE.strip() in read(CFG / "hypr/hyprland.lua")), ("GTK 4 loads charm.css", read(CFG / "gtk-4.0/gtk.css") == GTK4)]
+        checks += [(f"Flatpak {a}", read(OVERRIDES / a) == w["after"]) for a, w in state.get("flatpak", {}).items()]
+        icons = f"Charm-{state.get('accent', 'purple')}"
+        checks += [(f"icons in {r}", get_key(read(CFG / r), k) == icons) for r, k in ICON_KEYS] + [("icon theme", gsettings("icon-theme") == icons), (f"{icons} is installed", (ICON_DIR / icons / "index.theme").exists())]
+        for name, ok in checks:
+            if not ok: bad += 1; print("  problem:", name)
+        print(f"  {len(checks) - bad} of {len(checks)} checks passed")
+    return bad
+
+if __name__ == "__main__":
+    args = set(sys.argv[1:]); wallpaper = "--no-wallpaper" not in args; args.discard("--no-wallpaper")
+    modes, accents = args & {"full", "palette"}, args & set(ACCENTS)
+    changed = False
+    if args == {"status"}: sys.exit(1 if status() else 0)
+    elif args == {"restore"}: restore(); print("Restored."); changed = True
+    elif args and args == modes | accents and len(modes) < 2 and len(accents) < 2:
+        apply(next(iter(modes), None), next(iter(accents), None), wallpaper); changed = True
+    else: sys.exit(__doc__)
+    for n in notes: print("  note:", n)
+    if changed: print("Restart any open GTK, Qt or btop windows to see the change there.")

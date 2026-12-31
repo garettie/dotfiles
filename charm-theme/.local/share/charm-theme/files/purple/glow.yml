@@ -1,0 +1,5 @@
+# made by charm-theme
+style: "~/.config/glow/charm.json"
+mouse: false
+pager: false
+width: 100

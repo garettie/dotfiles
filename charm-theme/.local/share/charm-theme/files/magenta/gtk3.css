@@ -1,0 +1,53 @@
+/* Charm (CharmTone) - made by charm-theme */
+@define-color accent_bg_color #a633bf;
+@define-color accent_fg_color #fffaf1;
+@define-color destructive_bg_color #ff577d;
+@define-color destructive_fg_color #201f26;
+@define-color error_bg_color #ff577d;
+@define-color error_fg_color #201f26;
+@define-color success_bg_color #12c78f;
+@define-color success_fg_color #201f26;
+@define-color warning_bg_color #e8fe96;
+@define-color warning_fg_color #201f26;
+@define-color window_bg_color #201f26;
+@define-color window_fg_color #ecebf0;
+@define-color view_bg_color #201f26;
+@define-color view_fg_color #ecebf0;
+@define-color headerbar_bg_color #2d2c36;
+@define-color headerbar_fg_color #ecebf0;
+@define-color popover_bg_color #2d2c36;
+@define-color popover_fg_color #ecebf0;
+@define-color card_bg_color #2d2c36;
+@define-color card_fg_color #ecebf0;
+@define-color dialog_bg_color #2d2c36;
+@define-color dialog_fg_color #ecebf0;
+@define-color overview_bg_color #2d2c36;
+@define-color overview_fg_color #ecebf0;
+@define-color sidebar_bg_color #2d2c36;
+@define-color sidebar_fg_color #ecebf0;
+@define-color secondary_sidebar_bg_color #201f26;
+@define-color secondary_sidebar_fg_color #ecebf0;
+@define-color thumbnail_bg_color #3a3943;
+@define-color thumbnail_fg_color #ecebf0;
+@define-color accent_color #ff84ff;
+@define-color destructive_color #ff577d;
+@define-color error_color #ff577d;
+@define-color success_color #00ffb2;
+@define-color warning_color #e8fe96;
+@define-color headerbar_backdrop_color #201f26;
+@define-color sidebar_backdrop_color #201f26;
+@define-color sidebar_border_color #201f26;
+@define-color headerbar_border_color #ecebf0;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color theme_unfocused_fg_color @window_fg_color;
+@define-color theme_unfocused_text_color @view_fg_color;
+@define-color theme_unfocused_bg_color @window_bg_color;
+@define-color theme_unfocused_base_color @window_bg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+
+/* accent on selected rows, sidebar icons and selected files */
+placessidebar row:selected, placessidebar row:selected:hover { background-color: #583966; color: #ecebf0; }
+placessidebar row image { color: #d080d6; opacity: 1; }
+placessidebar row:selected image, placessidebar row button image { color: #ecebf0; }

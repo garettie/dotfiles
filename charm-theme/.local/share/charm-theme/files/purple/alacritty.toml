@@ -1,0 +1,56 @@
+# Charm (CharmTone) - made by charm-theme
+[colors.primary]
+background = '#201f26'
+foreground = '#ecebf0'
+
+[colors.cursor]
+text = '#201f26'
+cursor = '#ff60ff'
+
+[colors.vi_mode_cursor]
+text = '#201f26'
+cursor = '#00ffb2'
+
+[colors.search.matches]
+foreground = '#201f26'
+background = '#e8fe96'
+
+[colors.search.focused_match]
+foreground = '#201f26'
+background = '#ff60ff'
+
+[colors.footer_bar]
+foreground = '#fffaf1'
+background = '#6b50ff'
+
+[colors.hints.start]
+foreground = '#201f26'
+background = '#e8fe96'
+
+[colors.hints.end]
+foreground = '#201f26'
+background = '#68ffd6'
+
+[colors.selection]
+text = '#fffaf1'
+background = '#6b50ff'
+
+[colors.normal]
+black   = '#2d2c36'
+red     = '#ff577d'
+green   = '#12c78f'
+yellow  = '#f5ef34'
+blue    = '#8b75ff'
+magenta = '#ff60ff'
+cyan    = '#00a4ff'
+white   = '#bfbcc8'
+
+[colors.bright]
+black   = '#858392'
+red     = '#ff6daa'
+green   = '#00ffb2'
+yellow  = '#e8fe96'
+blue    = '#719afc'
+magenta = '#ff84ff'
+cyan    = '#4fbefe'
+white   = '#f7f6fb'

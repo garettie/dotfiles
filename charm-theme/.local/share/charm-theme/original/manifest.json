@@ -1,0 +1,95 @@
+{
+ "taken": "2026-12-31 23:58:29",
+ "files": {
+  ".config/kitty/kitty.conf": {
+   "link": "../../dotfiles/kitty/.config/kitty/kitty.conf"
+  },
+  ".config/alacritty/alacritty.toml": {
+   "link": null
+  },
+  ".config/btop/btop.conf": {
+   "link": null
+  },
+  ".config/cava/config": {
+   "link": null
+  },
+  ".config/yazi/theme.toml": {
+   "link": null
+  },
+  ".config/rmpc/config.ron": {
+   "link": null
+  },
+  ".config/rmpc/themes/theme.ron": {
+   "link": null
+  },
+  ".config/starship.toml": {
+   "link": "../dotfiles/starship/.config/starship.toml"
+  },
+  ".config/gtk-3.0/gtk.css": {
+   "link": null
+  },
+  ".config/gtk-3.0/settings.ini": {
+   "link": null
+  },
+  ".config/gtk-4.0/gtk.css": {
+   "link": "/usr/share/themes/adw-gtk3-dark/gtk-4.0/gtk.css"
+  },
+  ".config/gtk-4.0/gtk-dark.css": {
+   "link": "/usr/share/themes/adw-gtk3-dark/gtk-4.0/gtk-dark.css"
+  },
+  ".config/gtk-4.0/settings.ini": {
+   "link": null
+  },
+  ".config/qt6ct/qt6ct.conf": {
+   "link": null
+  },
+  ".config/kdeglobals": {
+   "link": null
+  },
+  ".config/hypr/hyprland.lua": {
+   "link": null
+  },
+  ".config/hypr/dux.lua": {
+   "link": null
+  },
+  ".config/hypr/dms/layout.lua": {
+   "link": null
+  },
+  ".config/hypr/dms/colors.lua": {
+   "link": null
+  },
+  ".config/dms/settings.json": {
+   "link": null
+  },
+  ".config/dfiles/ui-settings.json": {
+   "link": null
+  },
+  ".config/fish/config.fish": {
+   "link": null
+  },
+  ".config/fish/fish_variables": {
+   "link": null
+  },
+  ".config/nvim/lua/themes/crush.lua": {
+   "link": null
+  },
+  ".config/nvim/lua/chadrc.lua": {
+   "link": null
+  },
+  ".config/uwsm/env": {
+   "link": null
+  },
+  ".local/state/dms/session.json": {
+   "link": null
+  },
+  ".local/state/dms/dms-colors.json": {
+   "link": null
+  },
+  ".config/dolphinrc": {
+   "link": null
+  },
+  ".config/easyeffectsrc": {
+   "link": null
+  }
+ }
+}

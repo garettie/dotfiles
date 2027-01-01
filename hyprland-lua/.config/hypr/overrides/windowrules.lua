@@ -9,6 +9,8 @@ local floating = {
 for _, match in ipairs(floating) do hl.window_rule({ match = match, float = true }) end
 
 hl.window_rule({ match = { class = "^(steam)$" },   workspace = "2 silent" })
+-- Big Picture switches to workspace 2 instead of opening there unseen, so it shows when streaming to the TV
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Steam Big Picture Mode)$" }, workspace = "2", fullscreen = true })
 hl.window_rule({ match = { class = "^(discord)$" }, workspace = "3 silent" })
 
 local media = { float = true, size = { 960, 540 }, move = { "monitor_w*0.25", "monitor_h*0.25" } }

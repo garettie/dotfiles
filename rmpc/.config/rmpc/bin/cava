@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Smooth curves for rmpc's visualiser. rmpc starts "cava" and draws one column per value, so this stands in for it:
+it asks the real cava for a few points and draws a smooth curve (cubic B-spline) through them, tapering off at both ends.
+Only rmpc uses it, through the PATH set in ~/.local/bin/rmpc. Lower SPREAD for more detail, raise it for broader waves."""
+import math, os, re, struct, subprocess, sys, tempfile
+REAL, SPREAD = "/usr/bin/cava", 4
+
+args = sys.argv[1:]
+text = open(args[1]).read() if len(args) == 2 and args[0] == "-p" else ""
+m = re.search(r"(?m)^bars *= *(\d+)", text)
+if not m or "method = raw" not in text or "16bit" not in text:
+    os.execv(REAL, [REAL, *args])                    # not rmpc's visualiser: behave like plain cava
+
+bars = int(m[1])
+points = max(4, round(bars / SPREAD))
+with tempfile.NamedTemporaryFile("w", suffix=".cava") as cfg:
+    cfg.write(re.sub(r"(?m)^bars *=.*$", f"bars = {points}", text)); cfg.flush()
+    cava = subprocess.Popen([REAL, "-p", cfg.name], stdout=subprocess.PIPE)
+    # Each column mixes four neighbouring points, scaled down towards the ends.
+    mix = []
+    for x in range(bars):
+        u = x / max(1, bars - 1) * points + .5           # keeps every point over its own frequency
+        i = min(int(u), points); f = u - i
+        e = min(1, (min(x, bars - 1 - x) + .5) / (bars * .04)); g = e * e * (3 - 2 * e)
+        mix.append((i, *(g * w / 6 for w in ((1 - f) ** 3, 3 * f ** 3 - 6 * f ** 2 + 4, -3 * f ** 3 + 3 * f ** 2 + 3 * f + 1, f ** 3))))
+    lift = lambda v: int(65535 * (1 - math.exp(-v / 36000)) / (1 - math.exp(-65535 / 36000)))    # raises quiet parts, never clips loud ones
+    take, give = struct.Struct(f"<{points}H"), struct.Struct(f"<{bars}H")
+    out = sys.stdout.buffer
+    try:
+        while len(frame := cava.stdout.read(take.size)) == take.size:
+            p = (0, 0, *take.unpack(frame), 0, 0)
+            out.write(give.pack(*[lift(a * p[i] + b * p[i + 1] + c * p[i + 2] + d * p[i + 3]) for i, a, b, c, d in mix]))
+            out.flush()
+    except (BrokenPipeError, KeyboardInterrupt):
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())    # rmpc has closed: leave quietly
+    finally:
+        cava.terminate(); cava.wait()
+sys.exit(0)

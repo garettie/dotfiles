@@ -1,0 +1,9 @@
+#!/bin/sh
+# Swaps the queue for the lyrics and back. Bound to L in config.ron; rmpc sets PID, FILE and HAS_LRC.
+remote() { rmpc remote --pid "$PID" "$@"; }
+case $(remote query activetab) in
+  *Lyrics*) remote switchtab "󰲹  Queue" ;;
+  *) if [ "$HAS_LRC" = true ]; then remote switchtab "󰯂  Lyrics"
+     elif [ -n "$FILE" ]; then remote status "No lyrics for this song"
+     else remote status "Nothing is playing"; fi ;;
+esac

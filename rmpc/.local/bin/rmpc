@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts rmpc with its own "cava", a small filter that draws the spectrum as a smooth curve. See ~/.config/rmpc/bin/cava
+PATH="$HOME/.config/rmpc/bin:$PATH" exec /usr/bin/rmpc "$@"

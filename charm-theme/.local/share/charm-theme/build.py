@@ -141,10 +141,12 @@ bars = ["$" + n for n in BARS[ACCENT].split()]
 write("cava", "# Charm (CharmTone) - made by charm-theme\n[color]\nbackground = default\nforeground = '$Second'\n\ngradient = 1\n"
       + "".join(f"gradient_color_{i} = '{c}'\n" for i, c in enumerate(bars, 1)))
 
-ron = (ROOT / "build-rmpc-base.ron").read_text()
-ron = re.sub(r'\(fg: "#191724", bg: "#c4a7e7"', '(fg: "$Butter", bg: "$Strong"', ron)
-write("rmpc.ron", recolour(ron, {"#191724": "$Pepper", "#c4a7e7": "$Accent", "#f6c177": "$Zest", "#403d52": "$Iron", "#9ccfd8": "$Malibu",
-      "#eb6f92": "$Second", "#31748f": "$Guac", "#ebbcba": "$Tint", "#6e6a86": "$Squid", "#e0def4": "$Sash", "#908caa": "$Steam"}))
+def mix(a, b, t): return "#" + "".join(f"{round(int(a[i:i+2], 16) * (1 - t) + int(b[i:i+2], 16) * t):02x}" for i in (1, 3, 5))
+# rmpc's gradients: GradA to GradT run through the accent's ramp, bright end first. Wave colours the spectrum from the bottom up.
+for i, c in enumerate("ABCDEFGHIJKLMNOPQRST"):
+    PAL["Grad" + c] = mix(PAL["RampC"], PAL["RampB"], i / 9.5) if i < 10 else mix(PAL["RampB"], PAL["RampA"], (i - 9.5) / 9.5)
+PAL |= {"WaveLow": mix(PAL["Pepper"], PAL["RampA"], .8), "WaveMid": mix(PAL["Pepper"], PAL["RampB"], .85), "WaveHigh": PAL["RampC"]}
+write("rmpc.ron", (ROOT / "build-rmpc-base.ron").read_text())    # the layout and colours are in that file
 
 # The code preview colours reuse the structure of Catppuccin's tmTheme (MIT, licence copied alongside).
 MOCHA = {"#89b4fa": "$Hazy", "#94e2d5": "$Bok", "#f9e2af": "$Zest", "#1e1e2e": "$Pepper", "#f5c2e7": "$Dolly", "#f38ba8": "$Coral", "#a6e3a1": "$Guac",
@@ -253,6 +255,20 @@ rules = [
 """)
 write("yazi/tmtheme.xml", recolour((ROOT / "build-yazi-base.xml").read_text(), MOCHA).replace("Catppuccin Mocha", "Charm").replace("theme.dark.catppuccin-mocha", "theme.dark.charm"))
 (OUT / "yazi/LICENSE").write_text((ROOT / "build-yazi-LICENSE").read_text())
+
+# ---------------------------------------------------------------- mpv
+# The first block is mpv's own text and menus, uosc-color is the player controls
+write("mpv.conf", """# Charm (CharmTone) - made by charm-theme
+osd-color="$Sash"
+osd-outline-color="$Pepper"
+osd-selected-color="$Second"
+osd-selected-outline-color="$Pepper"
+script-opts-append=console-focused_color=$Butter
+script-opts-append=console-focused_back_color=$Strong
+script-opts-append=console-match_color=$Second
+script-opts-append=console-menu_outline_color=$Strong
+script-opts-append=uosc-color=foreground=$Accent.hex,foreground_text=$Pepper.hex,background=$Pepper.hex,background_text=$Sash.hex,curtain=$Pepper.hex,success=$Julep.hex,error=$Coral.hex,match=$Second.hex,heatmap=$Second.hex
+""")
 
 # ---------------------------------------------------------------- GTK
 G = dict(accent=("$Strong", "$Butter"), destructive=("$Coral", "$Pepper"), error=("$Coral", "$Pepper"), success=("$Guac", "$Pepper"), warning=("$Zest", "$Pepper"),

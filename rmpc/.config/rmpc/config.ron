@@ -6,6 +6,7 @@
     password: None,
     theme: "charm",
     cache_dir: None,
+    lyrics_dir: "~/Music",
     on_song_change: None,
     volume_step: 5,
     max_fps: 30,
@@ -30,8 +31,8 @@
         method: Auto,
         max_size_px: (width: 1200, height: 1200),
         disabled_protocols: ["http://", "https://"],
-        vertical_align: Center,
-        horizontal_align: Center,
+        vertical_align: Bottom,
+        horizontal_align: Left,
     ),
     keybinds: (
         global: {
@@ -59,13 +60,15 @@
             "gt":         NextTab,
             "<S-Tab>":    PreviousTab,
             "gT":         PreviousTab,
-            "1":          SwitchToTab("Queue"),
-            "2":          SwitchToTab("Directories"),
-            "3":          SwitchToTab("Artists"),
-            "4":          SwitchToTab("Album Artists"),
-            "5":          SwitchToTab("Albums"),
-            "6":          SwitchToTab("Playlists"),
-            "7":          SwitchToTab("Search"),
+            "1":          SwitchToTab("󰲹  Queue"),
+            "2":          SwitchToTab("󰯂  Lyrics"),
+            "3":          SwitchToTab("󰀥  Albums"),
+            "4":          SwitchToTab("󰠃  Artists"),
+            "5":          SwitchToTab("󰉋  Directories"),
+            "6":          SwitchToTab("󰡉  Album Artists"),
+            "7":          SwitchToTab("󰲸  Playlists"),
+            "8":          SwitchToTab("󰍉  Search"),
+            "L":          ExternalCommand(command: ["sh", "-c", "$HOME/.config/rmpc/lyrics-toggle"], description: "Show or hide the lyrics"),
             "u":          Update,
             "U":          Rescan,
             "R":          AddRandom,
@@ -100,6 +103,7 @@
             "<PageDown>": PageDown,
             "gg":         Top,
             "G":          Bottom,
+            "C":          JumpToCurrent(),
             "<Space>":    Select,
             "<C-Space>":  InvertSelection,
             "/":          EnterSearch,
@@ -125,7 +129,6 @@
             "d":          Delete,
             "D":          DeleteAll,
             "<CR>":       Play,
-            "C":          JumpToCurrent,
             "X":          Shuffle,
         },
     ),
@@ -149,140 +152,79 @@
         album_sort_by: Date,
         album_date_tags: [Date],
     ),
+    // The number keys follow this order. rmpc knows a tab by its full name, icon included: keep the keys above and lyrics-toggle in step.
+    // "queue_view", "lyrics_view" and "heading" come from the theme.
     tabs: [
+        (name: "󰲹  Queue", pane: Component("queue_view")),
+        (name: "󰯂  Lyrics", pane: Component("lyrics_view")),
         (
-            name: "Queue",
-            pane: Split(
-                direction: Horizontal,
-                panes: [
+            name: "󰀥  Albums",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
+                    (group_by: [[Album]], format: [(kind: Text("󰀥  ")), (kind: Property(Album), default: (kind: Text("No album")))]),
+                ]))), (size: "2", pane: Pane(Empty()))])),
+            ]),
+        ),
+        (
+            name: "󰠃  Artists",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
+                    (group_by: [[Artist]], format: [(kind: Text("󰠃  ")), (kind: Property(Artist), default: (kind: Text("No artist")))]),
                     (
-                        size: "35%",
-                        pane: Split(
-                            direction: Vertical,
-                            panes: [
-                                (
-                                    size: "100%",
-                                    borders: "LEFT | RIGHT | TOP",
-                                    border_symbols: Rounded,
-                                    pane: Pane(AlbumArt)
-                                ),
-                                (
-                                    size: "7",
-                                    borders: "ALL",
-                                    border_symbols: Inherited(parent: Rounded, top_left: "├", top_right: "┤",),
-                                    border_title: [(kind: Text(" Lyrics "))],
-                                    border_title_alignment: Right,
-                                    pane: Pane(Lyrics)
-                                ),
-                            ],
-                        ),
-                    ), 
-                    (
-                        size: "65%",
-                        pane: Split(
-                            direction: Vertical,
-                            panes: [
-                                (
-                                    size: "3",
-                                    borders: "ALL",
-                                    border_symbols: Inherited(parent: Rounded, bottom_left: "├", bottom_right: "┤",),
-                                    pane: Split(
-                                        direction: Horizontal,
-                                        panes: [
-                                            (
-                                                size: "1",
-                                                pane: Pane(Empty())
-                                            ),
-                                            (
-                                                size: "100%",
-                                                pane: Pane(QueueHeader())
-                                            ),
-                                        ]
-                                    )
-                                ),
-                                (
-                                    size: "100%",
-                                    borders: "LEFT | RIGHT | BOTTOM",
-                                    border_symbols: Rounded,
-                                    pane: Split(
-                                        direction: Horizontal,
-                                        panes: [
-                                            (
-                                                size: "1",
-                                                pane: Pane(Empty())
-                                            ),
-                                            (
-                                                size: "100%",
-                                                pane: Pane(Queue)
-                                            ),
-                                        ]
-                                    )
-                                ),
-                            ],
-                        )
+                        group_by: [[Album], [Other("date")]],
+                        sort_by: [[Other("date")], [Album]],
+                        format: [(kind: Text("󰀥  ")), (kind: Group([(kind: Transform(Truncate(content: (kind: Property(Other("date"))), length: 4))), (kind: Text("  "))])), (kind: Property(Album), default: (kind: Text("No album")))],
                     ),
-                ],
-            ),
+                ]))), (size: "2", pane: Pane(Empty()))])),
+            ]),
         ),
         (
-            name: "Directories",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(Directories), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
+            name: "󰉋  Directories",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Directories)), (size: "2", pane: Pane(Empty()))])),
+            ]),
         ),
         (
-            name: "Artists",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(Artists), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
+            name: "󰡉  Album Artists",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
+                    (group_by: [[AlbumArtist]], format: [(kind: Text("󰡉  ")), (kind: Property(AlbumArtist), default: (kind: Text("No album artist")))]),
+                    (
+                        group_by: [[Album], [Other("date")]],
+                        sort_by: [[Other("date")], [Album]],
+                        format: [(kind: Text("󰀥  ")), (kind: Group([(kind: Transform(Truncate(content: (kind: Property(Other("date"))), length: 4))), (kind: Text("  "))])), (kind: Property(Album), default: (kind: Text("No album")))],
+                    ),
+                ]))), (size: "2", pane: Pane(Empty()))])),
+            ]),
         ),
         (
-            name: "Album Artists",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(AlbumArtists), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
+            name: "󰲸  Playlists",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Playlists)), (size: "2", pane: Pane(Empty()))])),
+            ]),
         ),
         (
-            name: "Albums",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(Albums), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
-        ),
-        (
-            name: "Playlists",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(Playlists), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
-        ),
-        (
-            name: "Search",
-            borders: "ALL",
-            border_symbols: Rounded,
-            pane: Split(
-                size: "100%",
-                direction: Vertical,
-                panes: [(pane: Pane(Search), size: "100%", borders: "ALL", border_symbols: Rounded)],
-            )
+            name: "󰍉  Search",
+            pane: Split(direction: Vertical, panes: [
+                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Search)), (size: "2", pane: Pane(Empty()))])),
+            ]),
         ),
     ],
+    // MPD's "my_fifo" output. rmpc runs cava for this, through the filter in bin/cava.
+    cava: (
+        framerate: 60, autosens: true, lower_cutoff_freq: 30, higher_cutoff_freq: 20000, smoothing: (monstercat: false, waves: false, noise_reduction: 80),
+        input: (method: Fifo, source: "/tmp/mpd.fifo", sample_rate: 44100, channels: 2, sample_bits: 16),
+    ),
 )

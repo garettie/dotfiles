@@ -256,20 +256,6 @@ rules = [
 write("yazi/tmtheme.xml", recolour((ROOT / "build-yazi-base.xml").read_text(), MOCHA).replace("Catppuccin Mocha", "Charm").replace("theme.dark.catppuccin-mocha", "theme.dark.charm"))
 (OUT / "yazi/LICENSE").write_text((ROOT / "build-yazi-LICENSE").read_text())
 
-# ---------------------------------------------------------------- mpv
-# The first block is mpv's own text and menus, uosc-color is the player controls
-write("mpv.conf", """# Charm (CharmTone) - made by charm-theme
-osd-color="$Sash"
-osd-outline-color="$Pepper"
-osd-selected-color="$Second"
-osd-selected-outline-color="$Pepper"
-script-opts-append=console-focused_color=$Butter
-script-opts-append=console-focused_back_color=$Strong
-script-opts-append=console-match_color=$Second
-script-opts-append=console-menu_outline_color=$Strong
-script-opts-append=uosc-color=foreground=$Accent.hex,foreground_text=$Pepper.hex,background=$Pepper.hex,background_text=$Sash.hex,curtain=$Pepper.hex,success=$Julep.hex,error=$Coral.hex,match=$Second.hex,heatmap=$Second.hex
-""")
-
 # ---------------------------------------------------------------- GTK
 G = dict(accent=("$Strong", "$Butter"), destructive=("$Coral", "$Pepper"), error=("$Coral", "$Pepper"), success=("$Guac", "$Pepper"), warning=("$Zest", "$Pepper"),
          window=("$Pepper", "$Sash"), view=("$Pepper", "$Sash"), headerbar=("$BBQ", "$Sash"), popover=("$BBQ", "$Sash"), card=("$BBQ", "$Sash"),

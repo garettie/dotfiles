@@ -51,7 +51,7 @@ charm-theme wallpaper green FILE       # your own picture for that accent, "defa
 Change the border and corners with these commands, not in Dux, or the next accent switch undoes it. They are saved in `settings.json`.
 Your own pictures are saved in `~/.local/share/charm-theme/wallpapers`, which is not in this repo.
 
-It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, mpv, yazi, glow and the wallpaper.
+It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, yazi, glow and the wallpaper.
 
 - Colours are in `build.py`, under `ACCENTS`. After editing, run it, then `charm-theme green`.
 - `icons.py` recolours Papirus folders. The default wallpapers are `files/*/wallpaper.png`.

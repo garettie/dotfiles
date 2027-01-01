@@ -29,22 +29,33 @@ cp ~/.config/hypr/dms/*.lua ~/dotfiles/dux/copied/hypr-dms/
 
 ## charm-theme
 
-Pick a Charm wallpaper in Dux and the whole theme follows its colour. The three wallpapers are in `~/.config/dms/charm/wallpapers`.
+Pick a Charm wallpaper in Dux and the whole theme follows it. They are in `~/.config/dms/charm/wallpapers`, two for each colour:
+the one with the text is the polished look, the one with only the cat is the raw look (flat bar, square corners, small gaps).
+Each look remembers its own bar, gaps and motion settings, so change those in Dux while that look is on. They are saved in `looks.json`, which is not in this repo.
 A small Dux plugin (`plugin/`, listed as "Charm wallpapers" in Dux's plugin settings) does this. Any other wallpaper leaves the colours alone.
 
 The same from a terminal:
 
 ```sh
 charm-theme green | magenta | purple   # change the accent
+charm-theme raw | polished             # flat and square, or the usual look
 charm-theme full | palette             # everything, or colours only
 charm-theme status                     # check every piece
 charm-theme restore                    # back to how it was before
+
+charm-theme border on | off            # the launcher's border
+charm-theme radius 10                  # corner size of the current look, 0 to 32
+charm-theme wallpaper green FILE       # your own picture for that accent, "default" goes back. green-raw is the raw one
 ```
 
-It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, yazi, glow and the wallpaper.
+Change the border and corners with these commands, not in Dux, or the next accent switch undoes it. They are saved in `settings.json`.
+Your own pictures are saved in `~/.local/share/charm-theme/wallpapers`, which is not in this repo.
+
+It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, mpv, yazi, glow and the wallpaper.
 
 - Colours are in `build.py`, under `ACCENTS`. After editing, run it, then `charm-theme green`.
-- `icons.py` recolours Papirus folders. `wallpaper/render.py` draws the wallpapers (needs numpy and Pillow).
+- `icons.py` recolours Papirus folders. The default wallpapers are `files/*/wallpaper.png`.
+  `wallpaper/raw.py` draws the raw ones from them. `wallpaper/render.py` draws the older bubble ones (needs numpy and Pillow).
 - Papirus is not in this repo. To have it updated by the system, install `papirus-icon-theme`, delete `Papirus` and `Papirus-Dark` from
   both `~/.local/share/charm-theme/icons` and `~/.local/share/icons`, then run `icons.py` and `charm-theme green`.
 - `original/` is what `restore` puts back.

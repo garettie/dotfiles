@@ -42,11 +42,14 @@
           "workspaceIndicatorStyle": "expressive",
           "workspaceIndicatorCompact": false,
           "workspaceIndicatorRoundness": -1,
-          "showWorkspaceIndex": false,
+          "showWorkspaceIndex": true,
           "showWorkspaceName": false,
           "showWorkspaceApps": false,
           "showOccupiedWorkspacesOnly": false,
-          "showSpecialWorkspaces": false
+          "showSpecialWorkspaces": false,
+          "maxWorkspaceIcons": 3,
+          "showEmptyWorkspaces": false,
+          "workspaceFocusedBorderEnabled": false
         },
         {
           "id": "focusedWindow",
@@ -107,11 +110,18 @@
         {
           "id": "battery",
           "enabled": true,
-          "batterySeparator": "gap"
+          "batterySeparator": "gap",
+          "batteryDevices": [
+            {
+              "id": "system",
+              "on": true,
+              "lowOnly": false
+            }
+          ]
         },
         "controlCenterButton"
       ],
-      "spacing": 4,
+      "spacing": 5,
       "innerPadding": 2,
       "barInsetPadding": -1,
       "barLengthPadding": 0,
@@ -144,8 +154,8 @@
       "widgetOutlineColor": "primary",
       "widgetOutlineOpacity": 1,
       "widgetOutlineThickness": 1,
-      "fontScale": 1,
-      "iconScale": 1,
+      "fontScale": 1.05,
+      "iconScale": 1.05,
       "autoHide": false,
       "autoHideStrict": false,
       "autoHideDelay": 250,
@@ -388,7 +398,7 @@
   "launcherStyle": "full",
   "dankLauncherV2Size": "compact",
   "modalDarkenBackground": true,
-  "dankLauncherV2BorderEnabled": true,
+  "dankLauncherV2BorderEnabled": false,
   "launcherEnterAction": "launch",
   "notificationCompactMode": false,
   "mouseNaturalScroll": false,
@@ -572,7 +582,7 @@
       }
     }
   ],
-  "lockScreenPowerOffMonitorsOnLock": true,
+  "lockScreenPowerOffMonitorsOnLock": false,
   "screenshotClipboardFile": true,
   "controlCenterEditLayout": "docked",
   "settingsWindowLayout": "hidden",
@@ -582,7 +592,7 @@
   "floatingWindowTitleBars": true,
   "compositorAnimationPreset": "dms",
   "enableRippleEffects": true,
-  "fontFamily": "CommitMono Nerd Font",
+  "fontFamily": "Google Sans Flex",
   "monoFontFamily": "CommitMono Nerd Font",
   "appDrawerSectionViewModes": {
     "apps": "list"
@@ -590,5 +600,33 @@
   "currentThemeName": "custom",
   "customThemeFile": "/home/sgaret/.config/dms/charm/theme.json",
   "fixedRadius": 10,
-  "currentThemeCategory": "custom"
+  "currentThemeCategory": "custom",
+  "acProfileName": "2",
+  "batteryPopoutPowerStyle": "circle",
+  "textRenderType": 1,
+  "fontWeight": 500,
+  "barInsetPaddingSyncAll": false,
+  "widgetColorMode": "default",
+  "acMonitorTimeout": 600,
+  "acSuspendTimeout": 7200,
+  "fadeToDpmsEnabled": false,
+  "hyprlandLayoutGapsOverride": -1,
+  "hyprlandLayoutGapsOutOverride": -1,
+  "reduceMotion": false,
+  "dashOptions": {
+    "media": {
+      "animatedArt": true,
+      "artStyle": "fit",
+      "panelColumns": 5,
+      "panelRows": 3
+    }
+  },
+  "audioVisualizerEnabled": true,
+  "dankLauncherV2IncludeFilesInAll": true,
+  "sortAppsAlphabetically": false,
+  "rememberLastQuery": false,
+  "dankLauncherV2IncludeFoldersInAll": true,
+  "clipboardClickToPaste": true,
+  "clipboardEnterToPaste": true,
+  "iconThemeDark": "System Default"
 }

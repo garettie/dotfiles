@@ -2,8 +2,8 @@
 
 hl.config({
 	general = {
-		gaps_in = 4,
-		gaps_out = 4,
+		gaps_in = 5,
+		gaps_out = 5,
 		border_size = 2,
 		resize_on_border = false,
 		layout = "dwindle",

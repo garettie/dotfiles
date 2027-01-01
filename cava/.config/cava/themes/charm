@@ -3,12 +3,9 @@
 background = default
 foreground = '#00ffb2'
 
-gradient = 1
-gradient_color_1 = '#007ab8'
-gradient_color_2 = '#10b1ae'
-gradient_color_3 = '#00a475'
-gradient_color_4 = '#12c78f'
-gradient_color_5 = '#00ffb2'
-gradient_color_6 = '#68ffd6'
-gradient_color_7 = '#e8fe96'
-gradient_color_8 = '#e8ff27'
+# left to right, like the spectrum in rmpc
+gradient = 0
+horizontal_gradient = 1
+horizontal_gradient_color_1 = '#00a4ff'
+horizontal_gradient_color_2 = '#00ffb2'
+horizontal_gradient_color_3 = '#e8ff27'

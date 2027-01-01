@@ -51,12 +51,17 @@ charm-theme wallpaper green FILE       # your own picture for that accent, "defa
 Change the border and corners with these commands, not in Dux, or the next accent switch undoes it. They are saved in `settings.json`.
 Your own pictures are saved in `~/.local/share/charm-theme/wallpapers`, which is not in this repo.
 
-It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, yazi, glow, Claude Code and the wallpaper.
+It covers Dux, Hyprland borders, GTK, Qt, icons, kitty, alacritty, btop, cava, rmpc, yazi, Neovim, glow, Claude Code and the wallpaper.
 Every Claude Code profile (`~/.claude` and any `~/.claude-NAME`) gets a theme called Crush. Open sessions change colour with the accent.
 
 - Colours are in `build.py`, under `ACCENTS`. After editing, run it, then `charm-theme green`.
-- `icons.py` recolours Papirus folders. The default wallpapers are `files/*/wallpaper.png`.
-  `wallpaper/raw.py` draws the raw ones from them. `wallpaper/render.py` draws the older bubble ones (needs numpy and Pillow).
+- Each accent also has a three-colour gradient, `RMPC` in `build.py`. It is on the focused window's border, the wallpapers, rmpc, cava, btop's graphs,
+  the folder path in yazi, Neovim's dashboard, status line and markdown headings, progress bars and sliders in GTK apps, and words like "ultrathink" in Claude Code. Dux can't draw it, so it uses the flat accent.
+  After changing it, run `build.py` and `wallpaper/btw.py`, then `charm-theme full`.
+- Neovim's theme is `crush` (NvChad). `build.py` writes it, so change it there and not in `nvim/`. Code has the same colours as yazi's preview with every accent,
+  the rest follows the accent, also in open windows. `lua/configs/charm.lua` in the nvim config draws the dashboard picture in the gradient and listens for accent changes.
+- `icons.py` recolours Papirus folders. `wallpaper/btw.py` draws the default wallpapers, `files/*/wallpaper.png` and `wallpaper-raw.png`.
+  `wallpaper/render.py` draws the older bubble ones. Both need numpy and Pillow.
 - Papirus is not in this repo. To have it updated by the system, install `papirus-icon-theme`, delete `Papirus` and `Papirus-Dark` from
   both `~/.local/share/charm-theme/icons` and `~/.local/share/icons`, then run `icons.py` and `charm-theme green`.
 - `original/` is what `restore` puts back.

@@ -1,6 +1,6 @@
--- Charm (CharmTone) - made by charm-theme. Two-colour gradient on the focused window.
+-- Charm (CharmTone) - made by charm-theme. The gradient on the focused window.
 -- Corner radius comes from Dux (dms/layout.lua), so this file is the same in both modes.
-local focused = { colors = { "rgb(6b50ff)", "rgb(ff60ff)" }, angle = 45 }
+local focused = { colors = { "rgb(6b50ff)", "rgb(ff60ff)", "rgb(ff7f90)" }, angle = 45 }
 local idle = "rgb(3a3943)"
 
 hl.config({

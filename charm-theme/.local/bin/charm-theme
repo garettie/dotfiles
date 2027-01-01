@@ -41,11 +41,11 @@ INSTALL = {
     "kitty.conf": CFG / "kitty/themes/charm.conf", "alacritty.toml": CFG / "alacritty/themes/charm.toml",
     "btop.theme": CFG / "btop/themes/charm.theme", "cava": CFG / "cava/themes/charm", "rmpc.ron": CFG / "rmpc/themes/charm.ron",
     "yazi/flavor.toml": CFG / "yazi/flavors/charm.yazi/flavor.toml", "yazi/tmtheme.xml": CFG / "yazi/flavors/charm.yazi/tmtheme.xml",
-    "yazi/LICENSE": CFG / "yazi/flavors/charm.yazi/LICENSE",
+    "yazi/LICENSE": CFG / "yazi/flavors/charm.yazi/LICENSE", "yazi/init.lua": CFG / "yazi/init.lua",
     "gtk3.css": CFG / "gtk-3.0/charm.css", "gtk4.css": CFG / "gtk-4.0/charm.css",
     "qt6ct.conf": CFG / "qt6ct/colors/charm.conf", "kde.colors": HOME / ".local/share/color-schemes/Charm.colors",
     "hypr-charm.lua": CFG / "hypr/charm.lua", "glow.json": CFG / "glow/charm.json", "glow.yml": CFG / "glow/glow.yml",
-    "fish-charm.fish": CFG / "fish/conf.d/charm.fish",
+    "fish-charm.fish": CFG / "fish/conf.d/charm.fish", "nvim-crush.lua": CFG / "nvim/lua/themes/crush.lua",
 }
 
 # Every Claude Code profile (~/.claude and any other ~/.claude-NAME) gets the theme. Open sessions notice when the file changes.
@@ -259,22 +259,41 @@ def plugin_off():
     data = json.loads(read(PLUGIN_SETTINGS) or "{}")
     if data.pop(PLUGIN_ID, None) is not None: PLUGIN_SETTINGS.write_text(json.dumps(data, indent=2) + "\n") if data else PLUGIN_SETTINGS.unlink()
 
+def nvim_colours():
+    """NvChad keeps its colours compiled, so they have to be rebuilt. Open windows load them when they get SIGUSR1 (lua/configs/charm.lua)."""
+    if (HOME / ".local/share/nvim/lazy/base46").exists() and run("nvim", "-l", str(ROOT / "nvim-colors.lua")) is None:
+        note("Neovim: its colours could not be rebuilt. Open it and run :lua require('base46').load_all_highlights()")
+
 def reload_apps():
-    run("hyprctl", "reload")
-    for name, sig in (("kitty", signal.SIGUSR1), ("cava", signal.SIGUSR2)):
+    run("hyprctl", "reload"); nvim_colours()
+    for name, sig in (("kitty", signal.SIGUSR1), ("cava", signal.SIGUSR2), ("nvim", signal.SIGUSR1)):
         for pid in (run("pgrep", "-x", "-u", str(os.getuid()), name) or "").split(): os.kill(int(pid), sig)
     if (fit := CFG / "rmpc/fit").exists(): run(str(fit))      # open rmpc windows take the new colours, in the layout for their size
+
+def drop_thumbnails(picture):
+    """Dux names its thumbnails after the path only, so its picker keeps showing the old picture when a file changes. It makes new ones by itself."""
+    name = 5381
+    for c in str(picture): name = (name * 33 + ord(c)) & 0x7FFFFFFF
+    for f in (HOME / ".cache/dms/imagecache").glob(f"{name:08x}@*"): f.unlink(missing_ok=True)
+
+def replaceable(src, dst):
+    """A file that is already there may go if charm-theme made it (the dotfiles repo has some), or if it is the one saved in original/."""
+    if not dst.is_file(): return False
+    data, mine = dst.read_bytes(), ORIG / dst.relative_to(HOME)
+    return b"made by charm-theme" in data[:300] or data == src.read_bytes() or (mine.is_file() and data == mine.read_bytes())
 
 def put(pairs, state):
     """Copy each source to its target and remember the new ones, so restore can remove them. Returns the targets that changed."""
     changed = set()
     for src, dst in pairs:
         if str(dst) not in state["created"]:
-            if os.path.lexists(dst): note(f"{dst} already existed, left alone"); continue
+            if os.path.lexists(dst) and not replaceable(src, dst): note(f"{dst} already existed, left alone"); continue
             state["created"].append(str(dst)); STATE.write_text(json.dumps(state, indent=1))
         dst.parent.mkdir(parents=True, exist_ok=True)
         data = src.read_bytes()
-        if not dst.exists() or dst.read_bytes() != data: dst.write_bytes(data); changed.add(str(dst))
+        if not dst.exists() or dst.read_bytes() != data:
+            dst.write_bytes(data); changed.add(str(dst))
+            if dst in WALLS.values(): drop_thumbnails(dst)
     return changed
 def take_back(state):
     """Remove the files that were put in place. A file of yours that one of them replaced comes back from original/."""

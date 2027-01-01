@@ -94,3 +94,7 @@
 .navigation-sidebar > row image { color: #d080d6; opacity: 1; }
 .navigation-sidebar > row:selected image, .navigation-sidebar > row button image { color: #ecebf0; }
 gridview > child:selected, columnview > listview > row:selected { background-color: #583966; color: #ecebf0; }
+
+/* the gradient on progress bars and sliders */
+progressbar progress:not(:disabled), scale:not(.color) highlight:not(:disabled) { background-image: linear-gradient(to right, #6b50ff, #ff4fbf, #ff985a); }
+progressbar.vertical progress:not(:disabled), scale.vertical:not(.color) highlight:not(:disabled) { background-image: linear-gradient(to top, #6b50ff, #ff4fbf, #ff985a); }

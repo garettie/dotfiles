@@ -1,4 +1,5 @@
 require "nvchad.autocmds"
+require "configs.charm"
 
 local autocmd = vim.api.nvim_create_autocmd
 

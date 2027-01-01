@@ -16,7 +16,7 @@ hl.window_rule({ match = { class = "^(discord)$" }, workspace = "3 silent" })
 local media = { float = true, size = { 960, 540 }, move = { "monitor_w*0.25", "monitor_h*0.25" } }
 for _, match in ipairs({
     { title = "^([Pp]icture[- ]in[- ][Pp]icture)$" },
-    { class = "^(imv|mpv|danmufloat|termfloat|nemo|ncmpcpp)$" },
+    { class = "^(imv|mpv|io\\.github\\.celluloid_player\\.Celluloid|danmufloat|termfloat|nemo|ncmpcpp)$" },
 }) do
     hl.window_rule({ match = match, float = media.float, size = media.size, move = media.move })
 end

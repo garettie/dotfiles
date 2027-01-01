@@ -33,6 +33,7 @@ LOOKS = ("polished", "raw")
 WALLS = {n: CFG / f"dms/charm/wallpapers/charm-{n}.png" for a in ACCENTS for n in (a, f"{a}-raw")}    # one folder, so Dux's picker shows them all
 SETTINGS, OWN_WALLS = ROOT / "settings.json", ROOT / "wallpapers"            # your choices: see the border, radius and wallpaper commands
 SAVED_LOOKS = ROOT / "looks.json"                                            # the Dux settings of each look, saved when you switch away from it
+PLUGIN_FILES = ("plugin.json", "CharmFollow.qml", "CharmDrawing.qml", "drawing.js", "jump.js", "ink.frag.qsb", "text.png", "cat.png")
 PLUGIN, PLUGIN_ID, PLUGIN_SETTINGS = CFG / "dms/plugins/CharmFollow", "charmFollow", CFG / "dms/plugin_settings.json"
 
 # New files: source in files/ -> where it goes. They live in ~/.config/dms so the login screen may read them.
@@ -60,7 +61,7 @@ def installs(accent):
     """Every file to put in place, as (source, target)."""
     return ([(FILES / accent / src, dst) for src, dst in INSTALL.items()] + [(wall(n), dst) for n, dst in WALLS.items()]
             + [(FILES / accent / "claude.json", d / "themes/crush.json") for d in CLAUDES]
-            + [(ROOT / "plugin" / f, PLUGIN / f) for f in ("plugin.json", "CharmFollow.qml")])
+            + [(ROOT / "plugin" / f, PLUGIN / f) for f in PLUGIN_FILES])
 
 # Small edits in files you own: (file, original text, Charm text). Restoring swaps them back.
 EDITS = [
@@ -237,7 +238,8 @@ def claude_off(state):
 
 def plugin_on(updated=False):
     if plugin_enabled():
-        if updated: dux("plugins", "reload", PLUGIN_ID)
+        if updated == "restart": run("systemctl", "--user", "restart", "dms"); time.sleep(1); plugin_wait(150)
+        elif updated: dux("plugins", "reload", PLUGIN_ID)
         if updated or dux("charm", "ping") != "ok": plugin_wait()
         return
     dux("plugin-scan", "scan")
@@ -247,8 +249,8 @@ def plugin_on(updated=False):
     dux("plugins", "enable", PLUGIN_ID); time.sleep(.3)
     if not plugin_enabled(): note("Dux did not turn on the wallpaper plugin. Turn on 'Charm wallpapers' in Dux Settings, Plugins")
     plugin_wait()
-def plugin_wait():
-    for _ in range(20):
+def plugin_wait(tries=20):
+    for _ in range(tries):
         if dux("charm", "ping") == "ok": return
         time.sleep(.1)
 def plugin_enabled():
@@ -307,7 +309,7 @@ def show(picture, redraw):
     dux("wallpaper", "set", str(picture))
 
 # ---------------------------------------------------------------- commands
-def apply(mode, accent, look, wallpaper):
+def apply(mode, accent, look, wallpaper, plugin=True):
     state = load_state()
     mode = mode or state.get("mode") or "full"; accent = accent or state.get("accent") or "purple"; look = look or state.get("look", "polished")
     files = FILES / accent
@@ -318,8 +320,10 @@ def apply(mode, accent, look, wallpaper):
         state = {"dux_before": before, "wallpaper_before": dux("wallpaper", "get") or "", "accent_before": gsettings("accent-color"), "created": []}
         STATE.write_text(json.dumps(state, indent=1))
     shown = dux("wallpaper", "get")
-    changed = put(installs(accent), state); redraw = shown in changed
-    plugin_on(updated=any(c.startswith(str(PLUGIN)) for c in changed))
+    # "follow" is started by the plugin, so it leaves the plugin's own files alone: restarting Dux would stop it halfway.
+    changed = put([p for p in installs(accent) if plugin or p[1].parent != PLUGIN], state); redraw = shown in changed
+    new = {Path(c).name for c in changed if c.startswith(str(PLUGIN))}
+    plugin_on("restart" if new - {"plugin.json", "CharmFollow.qml"} else bool(new))      # Dux only rereads those two without a restart
     switch_look(look, state)                         # first, so that nothing else has changed if Dux says no
     for e in EDITS: swap(*e)
     state.setdefault("font_before", gsettings("font-name")); STATE.write_text(json.dumps(state, indent=1))
@@ -414,7 +418,7 @@ def follow():
     state = load_state(); shown = dux("wallpaper", "get")
     name = next((n for n, p in WALLS.items() if str(p) == shown), None)
     if state.get("mode") and name and name != wall_name(state.get("accent"), state.get("look")):
-        apply(None, name.removesuffix("-raw"), "raw" if name.endswith("-raw") else "polished", False)
+        apply(None, name.removesuffix("-raw"), "raw" if name.endswith("-raw") else "polished", False, plugin=False)
 
 def status():
     state = load_state(); mode = state.get("mode")

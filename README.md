@@ -34,6 +34,10 @@ the one with the text is the polished look, the one with only the cat is the raw
 Each look remembers its own bar, gaps and motion settings, so change those in Dux while that look is on. They are saved in `looks.json`, which is not in this repo.
 A small Dux plugin (`plugin/`, listed as "Charm wallpapers" in Dux's plugin settings) does this. Any other wallpaper leaves the colours alone.
 
+The same plugin animates the change: the new colours run through the drawing, and between the two looks the cat jumps off its line to the middle, or back.
+Dux's picker closes first, and the bar and gaps change as the cat lands. Wallpapers you replaced with your own picture aren't animated.
+`CharmDrawing.qml` has the movement, `jump.js` the timing and `ink.frag` the colours. After editing them run `charm-theme full`, which restarts Dux.
+
 The same from a terminal:
 
 ```sh
@@ -61,6 +65,7 @@ Every Claude Code profile (`~/.claude` and any `~/.claude-NAME`) gets a theme ca
 - Neovim's theme is `crush` (NvChad). `build.py` writes it, so change it there and not in `nvim/`. Code has the same colours as yazi's preview with every accent,
   the rest follows the accent, also in open windows. `lua/configs/charm.lua` in the nvim config draws the dashboard picture in the gradient and listens for accent changes.
 - `icons.py` recolours Papirus folders. `wallpaper/btw.py` draws the default wallpapers, `files/*/wallpaper.png` and `wallpaper-raw.png`.
+  and the pieces the plugin animates, including the compiled `ink.frag` (needs `qt6-shadertools`).
   `wallpaper/render.py` draws the older bubble ones. Both need numpy and Pillow.
 - Papirus is not in this repo. To have it updated by the system, install `papirus-icon-theme`, delete `Papirus` and `Papirus-Dark` from
   both `~/.local/share/charm-theme/icons` and `~/.local/share/icons`, then run `icons.py` and `charm-theme green`.

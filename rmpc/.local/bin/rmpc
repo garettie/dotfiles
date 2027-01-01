@@ -1,3 +1,13 @@
 #!/bin/sh
-# Starts rmpc with its own "cava", a small filter that draws the spectrum as a smooth curve. See ~/.config/rmpc/bin/cava
-PATH="$HOME/.config/rmpc/bin:$PATH" exec /usr/bin/rmpc "$@"
+# Starts rmpc with the layout that fits the window (see ~/.config/rmpc/fit) and with its own "cava", a small filter that draws the
+# spectrum as a smooth curve (see ~/.config/rmpc/bin/cava). Uses the build with gradients while it has the same version as the
+# installed rmpc (see ~/.config/rmpc/patch/build).
+export PATH="$HOME/.config/rmpc/bin:$PATH"
+own=$HOME/.local/lib/rmpc rmpc=/usr/bin/rmpc old=
+if [ -x "$own/rmpc" ]; then [ "$(cat "$own/version")" = "$($rmpc --version)" ] && rmpc=$own/rmpc || old=1; fi
+[ $# = 0 ] && [ -t 0 ] && theme=$("$HOME/.config/rmpc/fit" --start $$) || exec "$rmpc" "$@"
+# A tiling window manager can still change the size while rmpc starts, so look again after a second. $$ stays rmpc's process.
+size=$(stty size)
+(sleep 1; [ "$(stty size < /proc/$$/fd/0)" = "$size" ] || PID=$$ "$HOME/.config/rmpc/fit"; rm -f "$theme"
+ [ -z "$old" ] || notify-send -a rmpc "rmpc was updated" "To get the gradients back, run ~/.config/rmpc/patch/build") > /dev/null 2>&1 &
+exec "$rmpc" --theme "$theme"

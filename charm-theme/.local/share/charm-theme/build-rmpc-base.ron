@@ -1,7 +1,8 @@
 #![enable(implicit_some)]
 #![enable(unwrap_newtypes)]
 #![enable(unwrap_variant_newtypes)]
-// rmpc theme and layout, in the style of Charm's Crush: large cover on the left, queue or lyrics on the right, spectrum across the full width below them.
+// rmpc theme and layout, in the style of Charm's Crush. There is one layout for each shape of window, see "layouts" below.
+// On its own this file gives the full-size layout. ~/.config/rmpc/fit picks the one that suits the window and swaps the names marked "fit".
 // charm-theme fills in the colour names for each accent. Edit this file, then run build.py and "charm-theme full".
 // The tabs and keys are in ~/.config/rmpc/config.ron and use the components at the bottom of this file.
 (
@@ -29,6 +30,8 @@
     progress_bar: (
         symbols: ["╱", "╱", "╱", "╱", "╱"],
         track_style: (fg: "$Iron"), elapsed_style: (fg: "$Accent"), thumb_style: (fg: "$Second"), use_track_when_empty: true,
+        // Only rmpc with our patch knows the gradients (see ~/.config/rmpc/patch). The normal one ignores them and uses the styles above.
+        elapsed_gradient: {0: "$FadeA", 50: "$FadeB", 100: "$FadeC"}, track_gradient: {0: "$DimA", 50: "$DimB", 100: "$DimC"},
     ),
     scrollbar: None,
     tab_bar: (active_style: (fg: "$Accent", bg: "$Pepper", modifiers: "Bold"), inactive_style: (fg: "$Squid")),
@@ -36,7 +39,8 @@
     // One column per value without gaps. bin/cava turns the values into a smooth curve.
     cava: (
         bar_symbols: ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'], bar_width: 1, bar_spacing: 0, orientation: Bottom,
-        bg_color: "$Pepper", bar_color: Gradient({0: "$WaveLow", 50: "$WaveMid", 100: "$WaveHigh"}),
+        bg_color: "$Pepper", bar_color: Gradient({0: "$WaveLow", 35: "$WaveMid", 75: "$WaveHigh"}),
+        column_gradient: {0: "$FadeA", 50: "$FadeB", 100: "$FadeC"}, column_fade: 20,
     ),
     browser_song_format: [
         (kind: Group([(kind: Property(Track)), (kind: Text("  "))])),
@@ -46,54 +50,140 @@
     song_table_format: [
         (prop: (kind: Property(Track), style: (fg: "$Squid"), default: (kind: Text(""))), label_prop: (kind: Text("#"), style: (fg: "$Squid")), width: "3", alignment: Right),
         (prop: (kind: Property(Title), style: (fg: "$Sash"), default: (kind: Property(Filename), style: (fg: "$Sash"))), label_prop: (kind: Text("Title"), style: (fg: "$Squid")), width: "60%"),
-        (prop: (kind: Property(Artist), style: (fg: "$Steam"), default: (kind: Text("Unknown"), style: (fg: "$Squid"))), label_prop: (kind: Text("Artist"), style: (fg: "$Squid")), width: "40%"),
+        (prop: (kind: Property(Artist), style: (fg: "$Steam"), default: (kind: Text("Unknown"), style: (fg: "$Squid"))), label_prop: (kind: Text("Artist"), style: (fg: "$Squid")), width: "40%"),   // artist column
         (prop: (kind: Property(Duration), style: (fg: "$Squid"), default: (kind: Text(""))), label_prop: (kind: Text("Time"), style: (fg: "$Squid")), width: "7", alignment: Right),
         (prop: (kind: Text("")), label_prop: (kind: Text("")), width: "0"),
     ],
-    layout: Split(
-        direction: Vertical,
-        panes: [
-            (size: "1", pane: Pane(Empty())),
-            (size: "1", pane: Pane(Tabs)),
-            (size: "1", pane: Pane(Empty())),
+    layout: Component("full"),        // fit
+    components: {
+        "tabs": Component("tab_names"),        // fit
+        "queue_view": Component("queue_long"),        // fit
+        "scale": Component("scale_long"),        // fit
+        "footer": Component("footer_long"),        // fit
+
+        // ---------------------------------------------------------------- layouts
+        // Text starts three columns from both edges in all of them. A cell is 11 by 21 pixels, so a square is 1.91 times as many columns as rows.
+        // "fit" works out the sizes marked "cover width" and "spectrum height" for the window, so that nothing is left empty around the cover.
+        // Full screen and left or right half: cover and song on the left, queue or lyrics on the right, spectrum below.
+        "full": Split(direction: Vertical, panes: [
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("tabs")), (size: "1", pane: Pane(Empty())),
             (size: "100%", pane: Split(direction: Horizontal, panes: [
                 (size: "3", pane: Pane(Empty())),
-                (size: "34%", pane: Component("now_playing")),
-                (size: "2", pane: Pane(Empty())),
-                (size: "66%", pane: Pane(TabContent)),
+                (size: "51", pane: Split(direction: Vertical, panes: [(size: "100%", pane: Pane(AlbumArt)), (size: "1", pane: Pane(Empty())), (size: "4", pane: Component("song"))])),     // cover width
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Pane(TabContent)),
             ])),
-            (size: "8", pane: Component("spectrum")),
             (size: "1", pane: Pane(Empty())),
-            (size: "1", pane: Component("progress")),
-            (size: "1", pane: Pane(Empty())),
-            (size: "1", pane: Component("footer")),
-        ],
-    ),
-    components: {
-        // ---------------------------------------------------------------- left: cover and song
-        "now_playing": Split(direction: Vertical, panes: [
-            // two columns narrower than the text, which makes the cover fill its width exactly in a full window
-            (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(AlbumArt)), (size: "2", pane: Pane(Empty()))])),
-            (size: "1", pane: Pane(Empty())),
-            (size: "1", pane: Split(direction: Horizontal, panes: [
-                (size: "3", pane: Pane(Property(content: [
-                    (kind: Property(Status(StateV2(playing_label: "󰐊", paused_label: "󰏤", stopped_label: "󰓛",
-                        playing_style: (fg: "$Accent"), paused_style: (fg: "$Zest"), stopped_style: (fg: "$Squid"))))),
-                ]))),
-                (size: "100%", pane: Pane(Property(content: [
-                    (kind: Property(Song(Title)), style: (fg: "$Butter", modifiers: "Bold"),
-                        default: (kind: Property(Song(Filename)), style: (fg: "$Butter", modifiers: "Bold"),
-                            default: (kind: Text("Nothing playing"), style: (fg: "$Squid", modifiers: "Bold")))),
-                ], scroll_speed: 1))),
+            (size: "8", pane: Component("spectrum")),     // spectrum height
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("footer")),
+        ]),
+        // Top or bottom half and quarter: the song goes above the queue, next to the cover.
+        "short": Split(direction: Vertical, panes: [
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("tabs")), (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Split(direction: Horizontal, panes: [
+                (size: "3", pane: Pane(Empty())),
+                (size: "23", pane: Split(direction: Vertical, panes: [(size: "0.524r", pane: Pane(AlbumArt)), (size: "100%", pane: Pane(Empty()))])),     // cover width
+                (size: "1", pane: Pane(Empty())),
+                (size: "100%", pane: Split(direction: Vertical, panes: [(size: "1", pane: Component("song_line")), (size: "1", pane: Pane(Empty())), (size: "100%", pane: Pane(TabContent))])),     // song above
             ])),
-            (size: "1", pane: Pane(Property(content: [
-                (kind: Group([(kind: Text("󰠃  "), style: (fg: "$Squid")), (kind: Property(Song(Artist)), style: (fg: "$Accent", modifiers: "Bold"))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "4", pane: Component("wave")),
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("footer")),
+        ]),
+        // Narrow and high: the cover across the full width.
+        "tower": Split(direction: Vertical, panes: [
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("tabs")), (size: "1", pane: Pane(Empty())),
+            (size: "0.465r", pane: Split(direction: Horizontal, panes: [(size: "3", pane: Pane(Empty())), (size: "100%", pane: Pane(AlbumArt)), (size: "3", pane: Pane(Empty()))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "2", pane: Split(direction: Horizontal, panes: [(size: "1", pane: Pane(Empty())), (size: "100%", pane: Component("song_rows"))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Component("content")),
+            (size: "1", pane: Pane(Empty())),
+            (size: "4", pane: Component("wave")),
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("footer")),
+        ]),
+        // Narrow and low: no room for a cover.
+        "slim": Split(direction: Vertical, panes: [
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("tabs")), (size: "1", pane: Pane(Empty())),
+            (size: "2", pane: Split(direction: Horizontal, panes: [(size: "1", pane: Pane(Empty())), (size: "100%", pane: Component("song_rows"))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Component("content")),
+            (size: "3", pane: Component("wave")),
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("footer")),
+        ]),
+        // Very low: no spectrum either.
+        "strip": Split(direction: Vertical, panes: [
+            (size: "1", pane: Component("tabs")), (size: "1", pane: Pane(Empty())),
+            (size: "1", pane: Split(direction: Horizontal, panes: [(size: "3", pane: Pane(Empty())), (size: "100%", pane: Component("song_title")), (size: "3", pane: Pane(Empty()))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Component("content")),
+            (size: "1", pane: Pane(Empty())), (size: "1", pane: Component("footer")),
+        ]),
+
+        // ---------------------------------------------------------------- tabs
+        // rmpc's own tabs when their names fit, otherwise each tab's key and icon, spread from margin to margin.
+        "tab_names": Pane(Tabs),
+        "tab_icons": Split(direction: Horizontal, panes: [
+            (size: "3", pane: Pane(Empty())),
+            (size: "100%", pane: Split(direction: Horizontal, panes: [
+                (size: "14%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("1 󰲹 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰯂  Lyrics", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("1 󰲹 "), style: (fg: "$Squid")))])))]))),
+                (size: "14%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("2 󰯂 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰀥  Albums", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("2 󰯂 "), style: (fg: "$Squid")))])))]))),
+                (size: "15%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("3 󰀥 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰠃  Artists", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("3 󰀥 "), style: (fg: "$Squid")))])))]))),
+                (size: "14%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("4 󰠃 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰉋  Directories", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("4 󰠃 "), style: (fg: "$Squid")))])))]))),
+                (size: "14%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("5 󰉋 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰡉  Album Artists", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("5 󰉋 "), style: (fg: "$Squid")))])))]))),
+                (size: "15%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("6 󰡉 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰲸  Playlists", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("6 󰡉 "), style: (fg: "$Squid")))])))]))),
+                (size: "14%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("7 󰲸 "), style: (fg: "$Accent", modifiers: "Bold"))), (match: "󰍉  Search", replace: (kind: Text("7 󰲸 "), style: (fg: "$Squid")))])))]))),
+            ])),
+            (size: "4", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [(match: "󰲹  Queue", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰯂  Lyrics", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰀥  Albums", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰠃  Artists", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰉋  Directories", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰡉  Album Artists", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰲸  Playlists", replace: (kind: Text("8 󰍉 "), style: (fg: "$Squid"))), (match: "󰍉  Search", replace: (kind: Text("8 󰍉 "), style: (fg: "$Accent", modifiers: "Bold")))])))]))),     // last tab
+            (size: "2", pane: Pane(Empty())),
+        ]),
+
+        // ---------------------------------------------------------------- song
+        "song_title": Split(direction: Horizontal, panes: [
+            (size: "3", pane: Pane(Property(content: [
+                (kind: Property(Status(StateV2(playing_label: "󰐊", paused_label: "󰏤", stopped_label: "󰓛",
+                    playing_style: (fg: "$Accent"), paused_style: (fg: "$Zest"), stopped_style: (fg: "$Squid"))))),
             ]))),
-            (size: "1", pane: Pane(Property(content: [
+            (size: "100%", pane: Pane(Property(content: [
+                (kind: Property(Song(Title)), style: (fg: "$Butter", modifiers: "Bold"),
+                    default: (kind: Property(Song(Filename)), style: (fg: "$Butter", modifiers: "Bold"),
+                        default: (kind: Text("Nothing playing"), style: (fg: "$Squid", modifiers: "Bold")))),
+            ], scroll_speed: 1))),
+        ]),
+        "song_artist": Pane(Property(content: [
+            (kind: Group([(kind: Text("󰠃  "), style: (fg: "$Squid")), (kind: Property(Song(Artist)), style: (fg: "$Accent", modifiers: "Bold"))])),
+        ])),
+        "song_album": Pane(Property(content: [
+            (kind: Group([(kind: Text("󰀥  "), style: (fg: "$Squid")), (kind: Property(Song(Album)), style: (fg: "$Steam"))])),
+            (kind: Group([(kind: Text("  ")), (kind: Property(Song(Other("date"))), style: (fg: "$Squid"))])),
+        ])),
+        "song_format": Pane(Property(content: [
+            (kind: Group([(kind: Text("󰎆  "), style: (fg: "$Squid")), (kind: Transform(Replace(content: (kind: Property(Song(FileExtension)), style: (fg: "$Squid")), replacements: [
+                (match: "flac", replace: (kind: Text("FLAC"), style: (fg: "$Squid"))), (match: "mp3", replace: (kind: Text("MP3"), style: (fg: "$Squid"))),
+                (match: "m4a", replace: (kind: Text("M4A"), style: (fg: "$Squid"))), (match: "ogg", replace: (kind: Text("OGG"), style: (fg: "$Squid"))),
+                (match: "opus", replace: (kind: Text("Opus"), style: (fg: "$Squid"))), (match: "wav", replace: (kind: Text("WAV"), style: (fg: "$Squid"))),
+            ])))])),
+            (kind: Group([(kind: Text("  ")), (kind: Transform(Replace(content: (kind: Property(Status(SampleRate())), style: (fg: "$Squid")), replacements: [
+                (match: "44100", replace: (kind: Text("44.1"), style: (fg: "$Squid"))), (match: "48000", replace: (kind: Text("48"), style: (fg: "$Squid"))),
+                (match: "88200", replace: (kind: Text("88.2"), style: (fg: "$Squid"))), (match: "96000", replace: (kind: Text("96"), style: (fg: "$Squid"))),
+                (match: "176400", replace: (kind: Text("176.4"), style: (fg: "$Squid"))), (match: "192000", replace: (kind: Text("192"), style: (fg: "$Squid"))),
+            ]))), (kind: Text(" kHz"), style: (fg: "$Squid"))])),
+            (kind: Group([(kind: Text("  ")), (kind: Property(Status(Bits())), style: (fg: "$Squid")), (kind: Text(" bit"), style: (fg: "$Squid"))])),
+        ])),
+        "song": Split(direction: Vertical, panes: [
+            (size: "1", pane: Component("song_title")), (size: "1", pane: Component("song_artist")), (size: "1", pane: Component("song_album")), (size: "1", pane: Component("song_format")),
+        ]),
+        "song_line": Split(direction: Horizontal, panes: [
+            (size: "2", pane: Pane(Empty())),
+            (size: "3", pane: Pane(Property(content: [(kind: Property(Status(StateV2(playing_label: "󰐊", paused_label: "󰏤", stopped_label: "󰓛", playing_style: (fg: "$Accent"), paused_style: (fg: "$Zest"), stopped_style: (fg: "$Squid"))))),]))),
+            (size: "100%", pane: Pane(Property(content: [
+                (kind: Property(Song(Title)), style: (fg: "$Butter", modifiers: "Bold"), default: (kind: Property(Song(Filename)), style: (fg: "$Butter", modifiers: "Bold"), default: (kind: Text("Nothing playing"), style: (fg: "$Squid", modifiers: "Bold")))),
+                (kind: Text("    ")),
+                (kind: Group([(kind: Text("󰠃  "), style: (fg: "$Squid")), (kind: Property(Song(Artist)), style: (fg: "$Accent", modifiers: "Bold"))])),
+                (kind: Text("    ")),
                 (kind: Group([(kind: Text("󰀥  "), style: (fg: "$Squid")), (kind: Property(Song(Album)), style: (fg: "$Steam"))])),
                 (kind: Group([(kind: Text("  ")), (kind: Property(Song(Other("date"))), style: (fg: "$Squid"))])),
-            ]))),
-            (size: "1", pane: Pane(Property(content: [
+                (kind: Text("    ")),
                 (kind: Group([(kind: Text("󰎆  "), style: (fg: "$Squid")), (kind: Transform(Replace(content: (kind: Property(Song(FileExtension)), style: (fg: "$Squid")), replacements: [
                     (match: "flac", replace: (kind: Text("FLAC"), style: (fg: "$Squid"))), (match: "mp3", replace: (kind: Text("MP3"), style: (fg: "$Squid"))),
                     (match: "m4a", replace: (kind: Text("M4A"), style: (fg: "$Squid"))), (match: "ogg", replace: (kind: Text("OGG"), style: (fg: "$Squid"))),
@@ -105,77 +195,98 @@
                     (match: "176400", replace: (kind: Text("176.4"), style: (fg: "$Squid"))), (match: "192000", replace: (kind: Text("192"), style: (fg: "$Squid"))),
                 ]))), (kind: Text(" kHz"), style: (fg: "$Squid"))])),
                 (kind: Group([(kind: Text("  ")), (kind: Property(Status(Bits())), style: (fg: "$Squid")), (kind: Text(" bit"), style: (fg: "$Squid"))])),
-            ]))),
+            ], scroll_speed: 1))),
+            (size: "3", pane: Pane(Empty())),
+        ]),
+        "song_rows": Split(direction: Horizontal, panes: [
+            (size: "2", pane: Pane(Empty())),
+            (size: "100%", pane: Split(direction: Vertical, panes: [(size: "1", pane: Component("song_title")), (size: "1", pane: Component("song_artist"))])),
+            (size: "3", pane: Pane(Empty())),
         ]),
 
-        // ---------------------------------------------------------------- right: what the tabs show
-        // Crush's title line: the name, then a hatched gradient. "heading" is for every tab, the queue adds its length.
-        "gradient": Split(direction: Horizontal, panes: [
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradA"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradB"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradC"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradD"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradE"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradF"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradG"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradH"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradI"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradJ"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradK"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradL"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradM"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradN"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradO"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradP"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradQ"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradR"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradS"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
-                (size: "5%", borders: "TOP", border_style: (fg: "$GradT"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), pane: Pane(Empty())),
+        // ---------------------------------------------------------------- what the tabs show
+        "content": Split(direction: Horizontal, panes: [(size: "1", pane: Pane(Empty())), (size: "100%", pane: Pane(TabContent))]),
+        // Crush's title line: the name, then a hatched line, which is the progress bar here. config.ron puts the two together for each tab.
+        "tab_name": Split(direction: Horizontal, panes: [
+            (size: "2", pane: Pane(Empty())),
+            // build.py gives each letter of a "letters:" name its own colour
+            (size: "100%", pane: Pane(Property(content: [(kind: Transform(Replace(content: (kind: Property(Status(ActiveTab))), replacements: [
+                (match: "󰲹  Queue", replace: (kind: Group(["letters:󰲹  Queue"]))),
+                (match: "󰯂  Lyrics", replace: (kind: Group(["letters:󰯂  Lyrics"]))),
+                (match: "󰀥  Albums", replace: (kind: Group(["letters:󰀥  Albums"]))),
+                (match: "󰠃  Artists", replace: (kind: Group(["letters:󰠃  Artists"]))),
+                (match: "󰉋  Directories", replace: (kind: Group(["letters:󰉋  Directories"]))),
+                (match: "󰡉  Album Artists", replace: (kind: Group(["letters:󰡉  Album Artists"]))),
+                (match: "󰲸  Playlists", replace: (kind: Group(["letters:󰲸  Playlists"]))),
+                (match: "󰍉  Search", replace: (kind: Group(["letters:󰍉  Search"]))),
+            ])))]))),
         ]),
         "heading": Split(direction: Horizontal, panes: [
-            (size: "2", pane: Pane(Empty())),
-            (size: "25%", borders: "TOP", border_style: (fg: "$GradA"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"),
-                border_title: [(kind: Property(Status(ActiveTab)), style: (fg: "$GradA", modifiers: "Bold")), (kind: Text(" "))], pane: Pane(Empty())),
-            (size: "75%", pane: Component("gradient")),
+            (size: "100%", pane: Pane(ProgressBar)),
+            (size: "14", pane: Pane(Property(align: Right, content: [       // time
+                (kind: Property(Status(Elapsed)), style: (fg: "$Sash", modifiers: "Bold")),
+                (kind: Text(" / "), style: (fg: "$Iron")), (kind: Property(Status(Duration)), style: (fg: "$Squid")),       // total time
+            ]))),
             (size: "3", pane: Pane(Empty())),
         ]),
-        "queue_heading": Split(direction: Horizontal, panes: [
-            (size: "2", pane: Pane(Empty())),
-            (size: "25%", borders: "TOP", border_style: (fg: "$GradA"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"),
-                border_title: [(kind: Property(Status(ActiveTab)), style: (fg: "$GradA", modifiers: "Bold")), (kind: Text(" "))], pane: Pane(Empty())),
-            (size: "50%", pane: Component("gradient")),
-            (size: "25%", borders: "TOP", border_style: (fg: "$GradT"), border_symbols: Custom(top_left: "╱", top_right: "╱", bottom_left: "╱", bottom_right: "╱", vertical_left: "╱", vertical_right: "╱", horizontal_top: "╱", horizontal_bottom: "╱"), border_title_alignment: Right,
-                border_title: [(kind: Text(" ")), (kind: Property(Status(QueueLength())), style: (fg: "$Squid")), (kind: Text(" songs  "), style: (fg: "$Squid")),
-                    (kind: Property(Status(QueueTimeTotal())), style: (fg: "$Squid"))], pane: Pane(Empty())),
-            (size: "3", pane: Pane(Empty())),
-        ]),
-        "queue_view": Split(direction: Vertical, panes: [
-            (size: "1", pane: Component("queue_heading")),
+        "queue_long": Split(direction: Vertical, panes: [
+            (size: "1", pane: Split(direction: Horizontal, panes: [
+                (size: "12", pane: Component("tab_name")),
+                (size: "11", pane: Pane(Property(content: [(kind: Property(Status(QueueLength())), style: (fg: "$Squid")), (kind: Text(" songs"), style: (fg: "$Squid"))]))),
+                (size: "100%", pane: Component("heading")),
+            ])),
             (size: "1", pane: Pane(Empty())),
             (size: "1", pane: Split(direction: Horizontal, panes: [(size: "1", pane: Pane(Empty())), (size: "100%", pane: Pane(QueueHeader()))])),
-            (size: "100%", pane: Split(direction: Horizontal, panes: [
-                (size: "1", pane: Pane(Empty())),
-                (size: "100%", pane: Pane(Queue)),
-                (size: "1", pane: Pane(Empty())),       // the header leaves one column more than the list for a scrollbar
-            ])),
+            (size: "100%", pane: Component("queue_list")),
+        ]),
+        "queue_short": Split(direction: Vertical, panes: [
+            (size: "1", pane: Split(direction: Horizontal, panes: [(size: "13", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
+            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Component("queue_list")),
+        ]),
+        "queue_list": Split(direction: Horizontal, panes: [
+            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Pane(Queue)),
+            (size: "1", pane: Pane(Empty())),       // the header leaves one column more than the list for a scrollbar
         ]),
         "lyrics_view": Split(direction: Vertical, panes: [
-            (size: "1", pane: Component("heading")),
+            (size: "1", pane: Split(direction: Horizontal, panes: [(size: "14", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
             (size: "1", pane: Pane(Empty())),
             (size: "100%", pane: Split(direction: Horizontal, panes: [
                 (size: "2", pane: Pane(Empty())), (size: "100%", pane: Pane(Lyrics)), (size: "3", pane: Pane(Empty())),
             ])),
         ]),
 
-        // ---------------------------------------------------------------- bottom
-        "progress": Split(direction: Horizontal, panes: [
-            (size: "3", pane: Pane(Empty())),
-            (size: "6", pane: Pane(Property(content: [(kind: Property(Status(Elapsed)), style: (fg: "$Sash", modifiers: "Bold"))]))),
-            (size: "100%", pane: Pane(ProgressBar)),
-            (size: "7", pane: Pane(Property(content: [(kind: Property(Status(Duration)), style: (fg: "$Squid"))], align: Right))),
-            (size: "3", pane: Pane(Empty())),
+        // ---------------------------------------------------------------- spectrum
+        "wave": Split(direction: Horizontal, panes: [(size: "3", pane: Pane(Empty())), (size: "100%", pane: Pane(Cava)), (size: "3", pane: Pane(Empty()))]),
+        "spectrum": Split(direction: Vertical, panes: [
+            (size: "100%", pane: Component("wave")),
+            (size: "1", pane: Split(direction: Horizontal, panes: [(size: "3", pane: Pane(Empty())), (size: "100%", pane: Component("scale")), (size: "3", pane: Pane(Empty()))])),
         ]),
-        "footer": Split(direction: Horizontal, panes: [
+        // The scale matches the limits in config.ron: 30 Hz to 20 kHz, spaced logarithmically like cava's bars.
+        "scale_long": Split(direction: Horizontal, panes: [
+            (size: "19%", pane: Pane(Property(content: [(kind: Text("30 Hz"), style: (fg: "$Squid"))]))),
+            (size: "10%", pane: Pane(Property(content: [(kind: Text("100"), style: (fg: "$Squid"))]))),
+            (size: "14%", pane: Pane(Property(content: [(kind: Text("200"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Pane(Property(content: [(kind: Text("500"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Pane(Property(content: [(kind: Text("1 kHz"), style: (fg: "$Squid"))]))),
+            (size: "14%", pane: Pane(Property(content: [(kind: Text("2 kHz"), style: (fg: "$Squid"))]))),
+            (size: "10%", pane: Pane(Property(content: [(kind: Text("5 kHz"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Split(direction: Horizontal, panes: [(size: "50%", pane: Pane(Property(content: [(kind: Text("10 kHz"), style: (fg: "$Squid"))]))), (size: "50%", pane: Pane(Property(content: [(kind: Text("20 kHz"), style: (fg: "$Squid"))], align: Right)))])),
+        ]),
+        "scale_short": Split(direction: Horizontal, panes: [
+            (size: "19%", pane: Pane(Property(content: [(kind: Text("30 Hz"), style: (fg: "$Squid"))]))),
+            (size: "10%", pane: Pane(Property(content: [(kind: Text("100"), style: (fg: "$Squid"))]))),
+            (size: "14%", pane: Pane(Property(content: [(kind: Text("200"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Pane(Property(content: [(kind: Text("500"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Pane(Property(content: [(kind: Text("1 kHz"), style: (fg: "$Squid"))]))),
+            (size: "14%", pane: Pane(Property(content: [(kind: Text("2 kHz"), style: (fg: "$Squid"))]))),
+            (size: "10%", pane: Pane(Property(content: [(kind: Text("5 kHz"), style: (fg: "$Squid"))]))),
+            (size: "11%", pane: Pane(Property(content: [(kind: Text("20 kHz"), style: (fg: "$Squid"))], align: Right))),
+        ]),
+
+        // ---------------------------------------------------------------- footer
+        "footer_long": Split(direction: Horizontal, panes: [
             (size: "3", pane: Pane(Empty())),
             (size: "100%", pane: Pane(Property(content: [
                 (kind: Text("p "), style: (fg: "$Smoke")),
@@ -229,28 +340,53 @@
             ]))),
             (size: "3", pane: Pane(Empty())),
             (size: "11", pane: Pane(Property(content: [(kind: Text(", . "), style: (fg: "$Smoke")), (kind: Text("volume"), style: (fg: "$Squid"))]))),
-            (size: "10", pane: Pane(Volume(kind: Slider(symbols: (start: None, filled: "╱", thumb: "╱", track: "╱", end: None),
-                filled_style: (fg: "$Accent"), thumb_style: (fg: "$Accent"), track_style: (fg: "$Iron"))))),
-            (size: "5", pane: Pane(Property(content: [(kind: Property(Status(Volume)), style: (fg: "$Steam")), (kind: Text("%"), style: (fg: "$Steam"))], align: Right))),
+            (size: "10", pane: Component("volume_bar")),
+            (size: "5", pane: Component("volume_number")),
             (size: "3", pane: Pane(Empty())),
         ]),
-        // The scale matches the limits in config.ron: 30 Hz to 20 kHz, spaced logarithmically like cava's bars.
-        "spectrum": Split(direction: Horizontal, panes: [
+        "footer_mid": Split(direction: Horizontal, panes: [
             (size: "3", pane: Pane(Empty())),
-            (size: "100%", pane: Split(direction: Vertical, panes: [
-                (size: "100%", pane: Pane(Cava)),
-                (size: "1", pane: Split(direction: Horizontal, panes: [
-                    (size: "19%", pane: Pane(Property(content: [(kind: Text("30 Hz"), style: (fg: "$Squid"))]))),
-                    (size: "10%", pane: Pane(Property(content: [(kind: Text("100"), style: (fg: "$Squid"))]))),
-                    (size: "14%", pane: Pane(Property(content: [(kind: Text("200"), style: (fg: "$Squid"))]))),
-                    (size: "11%", pane: Pane(Property(content: [(kind: Text("500"), style: (fg: "$Squid"))]))),
-                    (size: "11%", pane: Pane(Property(content: [(kind: Text("1 kHz"), style: (fg: "$Squid"))]))),
-                    (size: "14%", pane: Pane(Property(content: [(kind: Text("2 kHz"), style: (fg: "$Squid"))]))),
-                    (size: "10%", pane: Pane(Property(content: [(kind: Text("5 kHz"), style: (fg: "$Squid"))]))),
-                    (size: "11%", pane: Split(direction: Horizontal, panes: [(size: "50%", pane: Pane(Property(content: [(kind: Text("10 kHz"), style: (fg: "$Squid"))]))), (size: "50%", pane: Pane(Property(content: [(kind: Text("20 kHz"), style: (fg: "$Squid"))], align: Right)))])),
-                ])),
-            ])),
+            (size: "100%", pane: Pane(Property(content: [
+                (kind: Text("L "), style: (fg: "$Smoke")), (kind: Text("lyrics"), style: (fg: "$Squid")), (kind: Text(" • "), style: (fg: "$Iron")),
+                (kind: Text("? "), style: (fg: "$Smoke")), (kind: Text("keys"), style: (fg: "$Squid")),
+            ]))),
+            (size: "36", pane: Component("modes_short")),
+            (size: "2", pane: Pane(Empty())),
+            (size: "4", pane: Pane(Property(content: [(kind: Text(", . "), style: (fg: "$Smoke"))]))),
+            (size: "8", pane: Component("volume_bar")),
+            (size: "5", pane: Component("volume_number")),
             (size: "3", pane: Pane(Empty())),
         ]),
+        "footer_short": Split(direction: Horizontal, panes: [
+            (size: "3", pane: Pane(Empty())),
+            (size: "100%", pane: Pane(Property(content: [
+                (kind: Text("z "), style: (fg: "$Smoke")),
+                (kind: Property(Status(RepeatV2(on_label: "repeat", off_label: "repeat", on_style: (fg: "$Accent", modifiers: "Bold"), off_style: (fg: "$Squid"))))),
+                (kind: Text(" • "), style: (fg: "$Iron")),
+                (kind: Text("x "), style: (fg: "$Smoke")),
+                (kind: Property(Status(RandomV2(on_label: "shuffle", off_label: "shuffle", on_style: (fg: "$Accent", modifiers: "Bold"), off_style: (fg: "$Squid"))))),
+            ]))),
+            (size: "4", pane: Component("volume_bar")),
+            (size: "5", pane: Component("volume_number")),
+            (size: "3", pane: Pane(Empty())),
+        ]),
+        // Single and consume only show up here while they are on.
+        "modes_short": Pane(Property(align: Right, content: [
+            (kind: Group([(kind: Property(Status(InputBuffer())), style: (fg: "$Second", modifiers: "Bold")), (kind: Text("   "))])),
+            (kind: Transform(Replace(content: (kind: Property(Status(InputMode()))), replacements: [
+                (match: "Normal", replace: (kind: Text(""))), (match: "Insert", replace: (kind: Text("typing   "), style: (fg: "$Zest"))),
+            ]))),
+            (kind: Property(Widget(ScanStatus)), style: (fg: "$Zest")),
+            (kind: Property(Status(SingleV2(on_label: "single ", off_label: "", oneshot_label: "single ", on_style: (fg: "$Accent", modifiers: "Bold"), oneshot_style: (fg: "$Zest", modifiers: "Bold"))))),
+            (kind: Property(Status(ConsumeV2(on_label: "consume ", off_label: "", oneshot_label: "consume ", on_style: (fg: "$Accent", modifiers: "Bold"), oneshot_style: (fg: "$Zest", modifiers: "Bold"))))),
+            (kind: Text("z "), style: (fg: "$Smoke")),
+            (kind: Property(Status(RepeatV2(on_label: "repeat", off_label: "repeat", on_style: (fg: "$Accent", modifiers: "Bold"), off_style: (fg: "$Squid"))))),
+            (kind: Text(" • "), style: (fg: "$Iron")),
+            (kind: Text("x "), style: (fg: "$Smoke")),
+            (kind: Property(Status(RandomV2(on_label: "shuffle", off_label: "shuffle", on_style: (fg: "$Accent", modifiers: "Bold"), off_style: (fg: "$Squid"))))),
+        ])),
+        "volume_bar": Pane(Volume(kind: Slider(symbols: (start: None, filled: "╱", thumb: "╱", track: "╱", end: None),
+            filled_style: (fg: "$Accent"), thumb_style: (fg: "$Accent"), track_style: (fg: "$Iron")))),
+        "volume_number": Pane(Property(content: [(kind: Property(Status(Volume)), style: (fg: "$Steam")), (kind: Text("%"), style: (fg: "$Steam"))], align: Right)),
     },
 )

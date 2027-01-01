@@ -240,6 +240,7 @@ def reload_apps():
     run("hyprctl", "reload")
     for name, sig in (("kitty", signal.SIGUSR1), ("cava", signal.SIGUSR2)):
         for pid in (run("pgrep", "-x", "-u", str(os.getuid()), name) or "").split(): os.kill(int(pid), sig)
+    if (fit := CFG / "rmpc/fit").exists(): run(str(fit))      # open rmpc windows take the new colours, in the layout for their size
 
 def put(pairs, state):
     """Copy each source to its target and remember the new ones, so restore can remove them. Returns the targets that changed."""

@@ -1,0 +1,616 @@
+diff --git a/rmpc/src/config/theme/cava.rs b/rmpc/src/config/theme/cava.rs
+index c1022c8..b1e7793 100644
+--- a/rmpc/src/config/theme/cava.rs
++++ b/rmpc/src/config/theme/cava.rs
+@@ -1,12 +1,12 @@
+ use std::collections::HashMap;
+ 
+-use anyhow::{Context, Result, ensure};
++use anyhow::Result;
+ use crossterm::style::Color as CrosstermColor;
+ use itertools::Itertools;
+ use ratatui::{prelude::IntoCrossterm, style::Color as RatatuiColor};
+ use serde::{Deserialize, Deserializer, Serialize};
+ 
+-use super::ConfigColor;
++use super::{ConfigColor, gradient::precalculate_gradient};
+ use crate::shared::ext::vec::VecExt;
+ 
+ #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+@@ -17,6 +17,10 @@ pub struct CavaThemeFile {
+     pub inverted_bar_as_mask: bool,
+     pub bg_color: Option<String>,
+     pub bar_color: CavaColorFile,
++    /// Colors the columns from left to right, replaces bar_color
++    pub column_gradient: Option<HashMap<u8, String>>,
++    /// How much darker the bottom row is, in percent
++    pub column_fade: u8,
+     pub bar_spacing: u16,
+     pub bar_width: u16,
+     pub orientation: Orientation,
+@@ -30,6 +34,8 @@ impl Default for CavaThemeFile {
+             inverted_bar_as_mask: false,
+             bg_color: None,
+             bar_color: CavaColorFile::Single("blue".into()),
++            column_gradient: None,
++            column_fade: 0,
+             bar_spacing: 1,
+             bar_width: 1,
+             orientation: Orientation::default(),
+@@ -46,6 +52,8 @@ pub struct CavaTheme {
+     pub inverted_bar_symbols_count: usize,
+     pub bg_color: CrosstermColor,
+     pub bar_color: CavaColor,
++    pub column_gradient: Option<Vec<(u8, u8, u8)>>,
++    pub column_fade: u8,
+     pub bar_spacing: u16,
+     pub bar_width: u16,
+     pub orientation: Orientation,
+@@ -61,6 +69,8 @@ impl Default for CavaTheme {
+             inverted_bar_as_mask: false,
+             bg_color: CrosstermColor::Black,
+             bar_color: CavaColor::Single(CrosstermColor::Blue),
++            column_gradient: None,
++            column_fade: 0,
+             bar_spacing: 1,
+             bar_width: 1,
+             orientation: Orientation::default(),
+@@ -102,11 +112,6 @@ impl Default for CavaColorFile {
+     }
+ }
+ 
+-fn lerp_u8(a: u8, b: u8, t: f64) -> u8 {
+-    let result = a as f64 + (b as f64 - a as f64) * t;
+-    result.round().clamp(0.0, 255.0) as u8
+-}
+-
+ impl CavaThemeFile {
+     pub fn into_config(self, default_bg_color: Option<RatatuiColor>) -> Result<CavaTheme> {
+         Ok(CavaTheme {
+@@ -125,6 +130,8 @@ impl CavaThemeFile {
+             inverted_bar_as_mask: self.inverted_bar_as_mask,
+             bar_spacing: self.bar_spacing,
+             bar_width: self.bar_width,
++            column_gradient: self.column_gradient.map(precalculate_gradient).transpose()?,
++            column_fade: self.column_fade.min(100),
+             orientation: self.orientation,
+             bg_color: self
+                 .bg_color
+@@ -146,98 +153,31 @@ impl CavaThemeFile {
+                         })
+                         .try_collect()?,
+                 ),
+-                CavaColorFile::Gradient(mut cs) => {
+-                    let first_entry = cs
+-                        .iter()
+-                        .sorted_by_key(|x| x.0)
+-                        .next()
+-                        .context("at least 2 elements should be guaranteed by deserialization")?
+-                        .1
+-                        .clone();
+-                    let last_entry = cs
+-                        .iter()
+-                        .sorted_by_key(|x| x.0)
+-                        .next_back()
+-                        .context("at least 2 elements should be guaranteed by deserialization")?
+-                        .1
+-                        .clone();
+-
+-                    cs.entry(0).or_insert(first_entry);
+-                    cs.entry(100).or_insert(last_entry);
+-                    ensure!(
+-                        !cs.keys().any(|k| *k > 100),
+-                        "Gradient keys must be in the range 0-100, got: {:?}",
+-                        cs.keys()
+-                    );
+-
+-                    let cs: HashMap<u8, (u8, u8, u8)> = cs
+-                        .into_iter()
+-                        .map(|(k, v)| -> Result<_> {
+-                            match ConfigColor::try_from(v.as_bytes())? {
+-                                ConfigColor::Rgb(r, g, b) => Ok((k, (r, g, b))),
+-                                ConfigColor::Hex(u) => {
+-                                    let r = (u >> 16) as u8;
+-                                    let g = (u >> 8) as u8;
+-                                    let b = u as u8;
+-                                    Ok((k, (r, g, b)))
+-                                }
+-                                result => Err(anyhow::anyhow!(
+-                                    "Gradient colors must be hex or RGB colors, got {result:?}"
+-                                )),
+-                            }
+-                        })
+-                        .try_collect()?;
+-
+-                    let cs = cs
++                CavaColorFile::Gradient(cs) => CavaColor::Gradient(
++                    precalculate_gradient(cs)?
+                         .into_iter()
+-                        .sorted_by_key(|x| x.0)
+-                        .tuple_windows()
+-                        .fold(HashMap::new(), |mut acc, ((a_key, a_val), (b_key, b_val))| {
+-                            if b_key - a_key == 0 {
+-                                // range only includes start and end, simply
+-                                // include them in the map
+-                                acc.insert(a_key, CrosstermColor::Rgb {
+-                                    r: a_val.0,
+-                                    g: a_val.1,
+-                                    b: a_val.2,
+-                                });
+-                                acc.insert(b_key, CrosstermColor::Rgb {
+-                                    r: b_val.0,
+-                                    g: b_val.1,
+-                                    b: b_val.2,
+-                                });
+-                            } else {
+-                                // interpolate values between start and end
+-                                let total = f64::from(b_key - a_key);
+-                                for i in a_key..=b_key {
+-                                    let progress = f64::from(i - a_key) / total;
+-                                    acc.insert(i, CrosstermColor::Rgb {
+-                                        r: lerp_u8(a_val.0, b_val.0, progress),
+-                                        g: lerp_u8(a_val.1, b_val.1, progress),
+-                                        b: lerp_u8(a_val.2, b_val.2, progress),
+-                                    });
+-                                }
+-                            }
+-                            acc
+-                        })
+-                        .iter()
+-                        .sorted_by_key(|x| x.0)
+-                        .map(|v| v.1)
+-                        .copied()
+-                        .collect_vec();
+-
+-                    ensure!(
+-                        cs.len() >= 100,
+-                        "Something went wrong when precalculating gradient, expected at least 100 colors, got {}. Please report this issue along with your config.",
+-                        cs.len()
+-                    );
+-                    CavaColor::Gradient(cs)
+-                }
++                        .map(|(r, g, b)| CrosstermColor::Rgb { r, g, b })
++                        .collect(),
++                ),
+             },
+         })
+     }
+ }
+ 
++impl CavaTheme {
++    /// Color of one cell, `y` counts from the base of the bars
++    pub fn cell_color(&self, column: usize, columns: usize, y: u16, height: u16) -> CrosstermColor {
++        let percent = column * 100 / columns.saturating_sub(1).max(1);
++        let Some((r, g, b)) = self.column_gradient.as_ref().and_then(|c| c.get(percent)) else {
++            return self.bar_color.get_color(y as usize, height);
++        };
++        let level = f32::from(y) / f32::from(height.saturating_sub(1).max(1));
++        let light = 1.0 - f32::from(self.column_fade) / 100.0 * (1.0 - level);
++        let shade = |c: &u8| (f32::from(*c) * light).round() as u8;
++        CrosstermColor::Rgb { r: shade(r), g: shade(g), b: shade(b) }
++    }
++}
++
+ impl CavaColor {
+     #[inline]
+     pub fn get_color(&self, y: usize, height: u16) -> CrosstermColor {
+diff --git a/rmpc/src/config/theme/gradient.rs b/rmpc/src/config/theme/gradient.rs
+new file mode 100644
+index 0000000..93b15ed
+--- /dev/null
++++ b/rmpc/src/config/theme/gradient.rs
+@@ -0,0 +1,138 @@
++use std::collections::HashMap;
++
++use anyhow::{Context, Result, ensure};
++use itertools::Itertools;
++
++use super::ConfigColor;
++
++fn lerp_u8(a: u8, b: u8, t: f64) -> u8 {
++    let result = a as f64 + (b as f64 - a as f64) * t;
++    result.round().clamp(0.0, 255.0) as u8
++}
++
++/// Precalculates RGB colors for every percent from 0 to 100.
++pub(super) fn precalculate_gradient(mut cs: HashMap<u8, String>) -> Result<Vec<(u8, u8, u8)>> {
++    let first_entry = cs
++        .iter()
++        .sorted_by_key(|x| x.0)
++        .next()
++        .context("Gradient needs at least one color")?
++        .1
++        .clone();
++    let last_entry = cs
++        .iter()
++        .sorted_by_key(|x| x.0)
++        .next_back()
++        .context("Gradient needs at least one color")?
++        .1
++        .clone();
++
++    cs.entry(0).or_insert(first_entry);
++    cs.entry(100).or_insert(last_entry);
++    ensure!(
++        !cs.keys().any(|k| *k > 100),
++        "Gradient keys must be in the range 0-100, got: {:?}",
++        cs.keys()
++    );
++
++    let cs: HashMap<u8, (u8, u8, u8)> = cs
++        .into_iter()
++        .map(|(k, v)| -> Result<_> {
++            match ConfigColor::try_from(v.as_bytes())? {
++                ConfigColor::Rgb(r, g, b) => Ok((k, (r, g, b))),
++                ConfigColor::Hex(u) => {
++                    let r = (u >> 16) as u8;
++                    let g = (u >> 8) as u8;
++                    let b = u as u8;
++                    Ok((k, (r, g, b)))
++                }
++                result => Err(anyhow::anyhow!(
++                    "Gradient colors must be hex or RGB colors, got {result:?}"
++                )),
++            }
++        })
++        .try_collect()?;
++
++    let cs = cs
++        .into_iter()
++        .sorted_by_key(|x| x.0)
++        .tuple_windows()
++        .fold(HashMap::new(), |mut acc, ((a_key, a_val), (b_key, b_val))| {
++            if b_key - a_key == 0 {
++                // range only includes start and end, simply
++                // include them in the map
++                acc.insert(a_key, a_val);
++                acc.insert(b_key, b_val);
++            } else {
++                // interpolate values between start and end
++                let total = f64::from(b_key - a_key);
++                for i in a_key..=b_key {
++                    let progress = f64::from(i - a_key) / total;
++                    acc.insert(
++                        i,
++                        (
++                            lerp_u8(a_val.0, b_val.0, progress),
++                            lerp_u8(a_val.1, b_val.1, progress),
++                            lerp_u8(a_val.2, b_val.2, progress),
++                        ),
++                    );
++                }
++            }
++            acc
++        })
++        .iter()
++        .sorted_by_key(|x| x.0)
++        .map(|v| v.1)
++        .copied()
++        .collect_vec();
++
++    ensure!(
++        cs.len() >= 100,
++        "Something went wrong when precalculating gradient, expected at least 100 colors, got {}. Please report this issue along with your config.",
++        cs.len()
++    );
++
++    Ok(cs)
++}
++
++#[cfg(test)]
++#[allow(clippy::unwrap_used)]
++mod tests {
++    use test_case::test_case;
++
++    use super::precalculate_gradient;
++
++    #[test]
++    fn interpolates_between_stops() {
++        let input = [(0, "#000000"), (50, "#6400c8"), (100, "#ffffff")];
++
++        let result = precalculate_gradient(input.map(|(k, v)| (k, v.to_owned())).into()).unwrap();
++
++        assert_eq!(result.len(), 101);
++        assert_eq!(result[0], (0, 0, 0));
++        assert_eq!(result[25], (50, 0, 100));
++        assert_eq!(result[50], (100, 0, 200));
++        assert_eq!(result[100], (255, 255, 255));
++    }
++
++    #[test]
++    fn extends_outermost_stops_to_the_edges() {
++        let input = [(20, "#ff0000"), (80, "#0000ff")];
++
++        let result = precalculate_gradient(input.map(|(k, v)| (k, v.to_owned())).into()).unwrap();
++
++        assert_eq!(result[0], (255, 0, 0));
++        assert_eq!(result[20], (255, 0, 0));
++        assert_eq!(result[80], (0, 0, 255));
++        assert_eq!(result[100], (0, 0, 255));
++    }
++
++    #[test_case(&[]                                   ; "no colors")]
++    #[test_case(&[(0, "#000000"), (101, "#ffffff")]   ; "key over 100")]
++    #[test_case(&[(0, "red"), (100, "#ffffff")]       ; "named color")]
++    fn rejects_invalid_gradient(input: &[(u8, &str)]) {
++        let input = input.iter().map(|(k, v)| (*k, (*v).to_owned())).collect();
++
++        assert!(precalculate_gradient(input).is_err());
++    }
++}
+diff --git a/rmpc/src/config/theme/mod.rs b/rmpc/src/config/theme/mod.rs
+index 3688fe5..f8d81bb 100644
+--- a/rmpc/src/config/theme/mod.rs
++++ b/rmpc/src/config/theme/mod.rs
+@@ -22,6 +22,7 @@ use crate::config::theme::borders::{BorderSetLib, BorderSetLibFile};
+ 
+ pub mod borders;
+ pub mod cava;
++mod gradient;
+ mod header;
+ pub mod level_styles;
+ mod lyrics;
+diff --git a/rmpc/src/config/theme/progress_bar.rs b/rmpc/src/config/theme/progress_bar.rs
+index b271186..b0f8b72 100644
+--- a/rmpc/src/config/theme/progress_bar.rs
++++ b/rmpc/src/config/theme/progress_bar.rs
+@@ -1,8 +1,10 @@
++use std::collections::HashMap;
++
+ use anyhow::Result;
+ use ratatui::style::{Color, Style};
+ use serde::{Deserialize, Serialize};
+ 
+-use super::{StyleFile, style::ToConfigOr};
++use super::{StyleFile, gradient::precalculate_gradient, style::ToConfigOr};
+ 
+ #[derive(Debug, Default, Clone)]
+ pub struct ProgressBarConfig {
+@@ -21,6 +23,11 @@ pub struct ProgressBarConfig {
+     /// Fall sback to black for foreground and default color for background
+     /// For transparent track you should set the track symbol to empty string
+     pub track_style: Style,
++    /// One color for every percent of the width of the progress bar, replaces
++    /// the foreground of the elapsed part and the thumb
++    pub elapsed_gradient: Option<Vec<Color>>,
++    /// Same as `elapsed_gradient`, but for the track
++    pub track_gradient: Option<Vec<Color>>,
+     /// Whether to use only the track symbol and style when the progress is
+     /// empty (0%).
+     pub use_track_when_empty: bool,
+@@ -33,6 +40,8 @@ pub struct ProgressBarConfigFile {
+     pub(super) track_style: Option<StyleFile>,
+     pub(super) elapsed_style: Option<StyleFile>,
+     pub(super) thumb_style: Option<StyleFile>,
++    pub(super) elapsed_gradient: Option<HashMap<u8, String>>,
++    pub(super) track_gradient: Option<HashMap<u8, String>>,
+     pub(super) use_track_when_empty: bool,
+ }
+ 
+@@ -57,11 +66,17 @@ impl Default for ProgressBarConfigFile {
+                 modifiers: None,
+             }),
+             track_style: None,
++            elapsed_gradient: None,
++            track_gradient: None,
+             use_track_when_empty: true,
+         }
+     }
+ }
+ 
++fn into_colors(gradient: HashMap<u8, String>) -> Result<Vec<Color>> {
++    Ok(precalculate_gradient(gradient)?.into_iter().map(Color::from).collect())
++}
++
+ impl ProgressBarConfigFile {
+     pub(super) fn into_config(mut self) -> Result<ProgressBarConfig> {
+         if self.symbols.len() == 3 {
+@@ -87,6 +102,8 @@ impl ProgressBarConfigFile {
+             elapsed_style: self.elapsed_style.to_config_or(Some(Color::Blue), None)?,
+             thumb_style: self.thumb_style.to_config_or(Some(Color::Blue), None)?,
+             track_style: self.track_style.to_config_or(Some(Color::Black), None)?,
++            elapsed_gradient: self.elapsed_gradient.map(into_colors).transpose()?,
++            track_gradient: self.track_gradient.map(into_colors).transpose()?,
+             use_track_when_empty: self.use_track_when_empty,
+         })
+     }
+diff --git a/rmpc/src/core/event_loop.rs b/rmpc/src/core/event_loop.rs
+index 17a096d..b4f3dbc 100644
+--- a/rmpc/src/core/event_loop.rs
++++ b/rmpc/src/core/event_loop.rs
+@@ -695,7 +695,7 @@ fn main_task<B: Backend + std::io::Write>(
+                 AppEvent::Resized { columns, rows } => {
+                     ctx.scheduler.schedule_replace(
+                         *ON_RESIZE_SCHEDULE_ID,
+-                        Duration::from_millis(500),
++                        Duration::from_millis(50),
+                         move |(tx, _)| {
+                             tx.send(AppEvent::ResizedDebounced { columns, rows })?;
+                             Ok(())
+@@ -727,7 +727,7 @@ fn main_task<B: Backend + std::io::Write>(
+                         if size != new_size {
+                             ctx.scheduler.schedule_replace(
+                                 *ON_RESIZE_SCHEDULE_ID,
+-                                Duration::from_millis(500),
++                                Duration::from_millis(50),
+                                 move |(tx, _)| {
+                                     tx.send(AppEvent::ResizedDebounced {
+                                         columns: new_size.width,
+diff --git a/rmpc/src/shared/terminal/crossterm_backend.rs b/rmpc/src/shared/terminal/crossterm_backend.rs
+index 32be578..cdd4991 100644
+--- a/rmpc/src/shared/terminal/crossterm_backend.rs
++++ b/rmpc/src/shared/terminal/crossterm_backend.rs
+@@ -48,7 +48,10 @@ impl Backend for CrosstermLockingBackend {
+     }
+ 
+     fn get_cursor_position(&mut self) -> std::io::Result<Position> {
+-        CrosstermBackend::new(self.writer.lock().by_ref()).get_cursor_position()
++        // Only asked for when clearing the screen, to put the cursor back. rmpc
++        // hides the cursor and draws everywhere, and the real answer has to
++        // wait up to 250ms for the input thread.
++        Ok(Position::ORIGIN)
+     }
+ 
+     fn set_cursor_position<P: Into<ratatui::prelude::Position>>(
+diff --git a/rmpc/src/ui/image/facade.rs b/rmpc/src/ui/image/facade.rs
+index 646a368..5caf880 100644
+--- a/rmpc/src/ui/image/facade.rs
++++ b/rmpc/src/ui/image/facade.rs
+@@ -180,6 +180,16 @@ impl AlbumArtFacade {
+             return Ok(());
+         }
+ 
++        // hide() forgets about requests in flight, so this can be the image for
++        // an area from before a layout change. It would overwrite whatever is
++        // there now, and the image for the current area is on its way.
++        if let EncodeData::Kitty(data) = &data
++            && self.last_size.intersection(data.aligned_area()) != data.aligned_area()
++        {
++            log::debug!(data:?, area:? = self.last_size; "Dropping image encoded for an old area");
++            return Ok(());
++        }
++
+         log::debug!(data:?, area:? = self.last_size; "Received encoded data");
+ 
+         let w = TERMINAL.writer();
+diff --git a/rmpc/src/ui/image/kitty.rs b/rmpc/src/ui/image/kitty.rs
+index 9036987..659f9ab 100644
+--- a/rmpc/src/ui/image/kitty.rs
++++ b/rmpc/src/ui/image/kitty.rs
+@@ -248,6 +248,15 @@ pub enum Data {
+     AnimationData(AnimationData),
+ }
+ 
++impl Data {
++    pub fn aligned_area(&self) -> Rect {
++        match self {
++            Data::ImageData(data) => data.aligned_area,
++            Data::AnimationData(data) => data.aligned_area,
++        }
++    }
++}
++
+ #[derive(derive_more::Debug)]
+ pub struct ImageData {
+     #[debug(skip)]
+diff --git a/rmpc/src/ui/panes/cava.rs b/rmpc/src/ui/panes/cava.rs
+index bb5f7cb..509d538 100644
+--- a/rmpc/src/ui/panes/cava.rs
++++ b/rmpc/src/ui/panes/cava.rs
+@@ -100,7 +100,7 @@ impl CavaPane {
+             let x = area.x + x_offset + col_idx * theme.bar_width + col_idx * theme.bar_spacing;
+ 
+             for y in 0..height {
+-                let color = theme.bar_color.get_color(y as usize, height);
++                let color = theme.cell_color(col_idx as usize, columns.len(), y, height);
+                 let fill_amount = (*column - f32::from(y)).clamp(0.0, 0.99);
+ 
+                 // render from bottom to top
+diff --git a/rmpc/src/ui/panes/progress_bar.rs b/rmpc/src/ui/panes/progress_bar.rs
+index daac3e1..0073127 100644
+--- a/rmpc/src/ui/panes/progress_bar.rs
++++ b/rmpc/src/ui/panes/progress_bar.rs
+@@ -56,6 +56,8 @@ impl Pane for ProgressBarPane {
+                     .track_char(&bar_cfg.symbols[3])
+                     .end_char(&bar_cfg.symbols[4])
+                     .use_track_when_empty(ctx.config.theme.progress_bar.use_track_when_empty)
++                    .maybe_elapsed_gradient(bar_cfg.elapsed_gradient.as_deref())
++                    .maybe_track_gradient(bar_cfg.track_gradient.as_deref())
+                     .value(value)
+                     .build();
+ 
+diff --git a/rmpc/src/ui/panes/volume.rs b/rmpc/src/ui/panes/volume.rs
+index 3d352e3..e78407e 100644
+--- a/rmpc/src/ui/panes/volume.rs
++++ b/rmpc/src/ui/panes/volume.rs
+@@ -64,6 +64,18 @@ impl Pane for VolumePane {
+                         (&symbols.track, style)
+                     };
+ 
++                    let bar = &ctx.config.theme.progress_bar;
++                    let gradient = if i <= filled_len && filled_len > 0 {
++                        &bar.elapsed_gradient
++                    } else {
++                        &bar.track_gradient
++                    };
++                    let percent = i as usize * 100 / (area.width - 1).max(1) as usize;
++                    let style = match gradient.as_ref().and_then(|colors| colors.get(percent)) {
++                        Some(color) => style.fg(*color),
++                        None => style,
++                    };
++
+                     frame.buffer_mut().set_string(area.x + i, area.y, c, style);
+                 }
+             }
+diff --git a/rmpc/src/ui/widgets/progress_bar.rs b/rmpc/src/ui/widgets/progress_bar.rs
+index cd35b56..0d70130 100644
+--- a/rmpc/src/ui/widgets/progress_bar.rs
++++ b/rmpc/src/ui/widgets/progress_bar.rs
+@@ -16,6 +16,8 @@ pub struct ProgressBar<'a> {
+     elapsed_style: Style,
+     thumb_style: Style,
+     track_style: Style,
++    elapsed_gradient: Option<&'a [Color]>,
++    track_gradient: Option<&'a [Color]>,
+     use_track_when_empty: bool,
+ }
+ 
+@@ -63,6 +65,14 @@ impl Widget for ProgressBar<'_> {
+                 (self.track_char, self.track_style)
+             };
+ 
++            let is_elapsed = i < filled_cols || (i == filled_cols && filled_cols > 0);
++            let gradient = if is_elapsed { self.elapsed_gradient } else { self.track_gradient };
++            let percent = i as usize * 100 / last_idx.max(1) as usize;
++            let style = match gradient.and_then(|colors| colors.get(percent)) {
++                Some(color) => style.fg(*color),
++                None => style,
++            };
++
+             buf.set_string(x, top, char, style);
+         }
+     }
+@@ -80,6 +90,8 @@ impl Default for ProgressBar<'_> {
+             elapsed_style: Style::default().fg(Color::Blue),
+             thumb_style: Style::default().bg(Color::Black).fg(Color::Blue),
+             track_style: Style::default().bg(Color::Black),
++            elapsed_gradient: None,
++            track_gradient: None,
+             use_track_when_empty: false,
+         }
+     }
+@@ -90,6 +102,7 @@ mod tests {
+     use ratatui::{
+         buffer::Cell,
+         prelude::{Buffer, Rect},
++        style::Color,
+         widgets::Widget,
+     };
+ 
+@@ -187,4 +200,26 @@ mod tests {
+         assert_eq!(buf[(3, 0)].symbol(), "B");
+         assert_eq!(buf[(4, 0)].symbol(), "B");
+     }
++
++    #[test]
++    fn gradients_follow_the_width_of_the_bar() {
++        let elapsed = (0..=100).map(|i| Color::Rgb(i, 0, 0)).collect::<Vec<_>>();
++        let track = (0..=100).map(|i| Color::Rgb(0, 0, i)).collect::<Vec<_>>();
++        let wg = ProgressBar {
++            value: 0.4,
++            elapsed_gradient: Some(&elapsed),
++            track_gradient: Some(&track),
++            ..Default::default()
++        };
++        let area = Rect::new(0, 0, 5, 1);
++        let mut buf = Buffer { area, content: vec![Cell::default(); 5] };
++
++        wg.render(area, &mut buf);
++
++        assert_eq!(buf[(0, 0)].fg, Color::Rgb(0, 0, 0));
++        assert_eq!(buf[(1, 0)].fg, Color::Rgb(25, 0, 0));
++        assert_eq!(buf[(2, 0)].fg, Color::Rgb(50, 0, 0));
++        assert_eq!(buf[(3, 0)].fg, Color::Rgb(0, 0, 75));
++        assert_eq!(buf[(4, 0)].fg, Color::Rgb(0, 0, 100));
++    }
+ }

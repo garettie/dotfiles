@@ -1,0 +1,47 @@
+#!/bin/sh
+# Fits rmpc's layout to its window. The layouts are in themes/charm.ron; this swaps the names marked "fit" there.
+#   fit              for one rmpc: it runs this itself after a resize (on_resize in config.ron) and sets PID, COLS and ROWS
+#   fit              without COLS: reads the size from the terminal of that PID, or of every running rmpc. charm-theme does this after
+#                    changing the colours
+#   fit --start PID  prints the path of a theme file for the terminal it runs in. ~/.local/bin/rmpc starts rmpc with it
+here=$(dirname "$(readlink -f "$0")")
+grep -q 'theme: "charm"' "$here/config.ron" || { [ "$1" != --start ]; exit; }       # only the Charm theme has these layouts; exit 1 for --start, else 0
+
+theme() { # columns rows
+  c=$1 r=$2 cover=23 wave=8 tabs=tab_icons queue=queue_short scale=scale_short footer=footer_short trim=
+  if [ "$r" -lt 16 ]; then layout=strip
+  elif [ "$c" -lt 62 ]; then
+    layout=slim; [ "$r" -ge $((c * 45 / 100 + 20)) ] && layout=tower
+  elif [ "$r" -lt 28 ]; then layout=short                # as high as the queue, but at most 40% of the window
+    cover=$((((r - 10) * 21 + 1) / 11)) most=$((c * 40 / 100)); [ $cover -gt $most ] && cover=$most
+  else layout=full                                       # as high as the queue without the song below it, but at most 44% of the window
+    wave=$(((r * 17 + 50) / 100)); cover=$((((r - wave - 11) * 21 + 1) / 11)) most=$((c * 44 / 100))
+    [ $cover -gt $most ] && cover=$most wave=$((r - 11 - (cover * 11 + 10) / 21))     # the spectrum gets the rows that are left
+  fi
+  [ "$c" -ge 126 ] && tabs=tab_names scale=scale_long
+  if [ "$c" -ge 158 ]; then footer=footer_long; elif [ "$c" -ge 78 ]; then footer=footer_mid; fi
+  # The queue's width decides what fits in it: the artist column and the total time, then the number of songs and column titles.
+  case $layout in full|short) list=$((c - cover - 9)) ;; *) list=$((c - 6)) ;; esac
+  [ $layout = full ] && [ $list -ge 60 ] && queue=queue_long
+  # Browsers show the next level beside the list. Narrow ones drop it, otherwise names and search values would be cut off.
+  browser='42, 58'; [ $list -lt 75 ] && browser='65, 35'; [ $list -lt 45 ] && browser='100, 0'
+  [ $list -lt 45 ] && trim='/\/\/ artist column$/d; s/width: "60%"/width: "100%"/; /\/\/ total time$/d; /\/\/ time$/s/"14"/"8"/; '
+  [ "$c" -lt 62 ] && trim=$trim's/Text("[1-8] /Text("/g; /\/\/ last tab$/s/"4"/"2"/; '
+  [ $list -lt 90 ] && trim=$trim'/\/\/ song above$/{s/"1", pane: Component("song_line")/"2", pane: Component("song_rows")/}; '
+  sed -e "/\/\/ fit\$/{s/\"full\"/\"$layout\"/; s/\"tab_names\"/\"$tabs\"/; s/\"queue_long\"/\"$queue\"/; s/\"scale_long\"/\"$scale\"/; s/\"footer_long\"/\"$footer\"/}" \
+    -e "/\/\/ cover width\$/s/size: \"[0-9]*\"/size: \"$cover\"/; /\/\/ spectrum height\$/s/\"8\"/\"$wave\"/" -e "/browser_column_widths/s/42, 58/$browser/" -e "$trim" "$here/themes/charm.ron"
+}
+set_theme() { theme "$2" "$3" | "$HOME/.local/bin/rmpc" remote --pid "$1" set theme -; }
+
+if [ "$1" = --start ]; then
+  size=$(stty size) && [ "${size% *}" -gt 0 ] || exit 1
+  file=${XDG_RUNTIME_DIR:-/tmp}/rmpc-$2.ron
+  theme "${size#* }" "${size% *}" > "$file" && echo "$file"
+elif [ -n "$PID" ] && [ -n "$COLS" ]; then
+  set_theme "$PID" "$COLS" "$ROWS"
+else
+  for pid in ${PID:-$(pgrep -x -u "$(id -u)" rmpc)}; do
+    { size=$(stty size < "/proc/$pid/fd/0"); } 2>/dev/null && set_theme "$pid" "${size#* }" "${size% *}"
+  done
+  exit 0
+fi

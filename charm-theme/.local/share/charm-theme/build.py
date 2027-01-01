@@ -23,6 +23,8 @@ ACCENTS = {
                   EdgeA=PAL["Pickle"], EdgeB=PAL["Julep"], RampA=PAL["Pickle"], RampB=PAL["Julep"], RampC=PAL["Zest"]),
 }
 BARS = {"purple": "Charple Plum Violet Mochi Dolly Cheeky Salmon Uni", "magenta": "Prince Urchin Flamingo Pony Cherry Tuna Salmon Uni", "green": "Damson Zinc Pickle Guac Julep Bok Zest Citron"}
+# The gradient in rmpc, left to right.
+RMPC = {"purple": "Charple Dolly Salmon", "magenta": "Charple Pony Tang", "green": "Malibu Julep Citron"}
 if len(sys.argv) < 2:
     sys.exit(max(subprocess.run([sys.executable, __file__, a]).returncode for a in ACCENTS))
 ACCENT = sys.argv[1]
@@ -142,11 +144,14 @@ write("cava", "# Charm (CharmTone) - made by charm-theme\n[color]\nbackground = 
       + "".join(f"gradient_color_{i} = '{c}'\n" for i, c in enumerate(bars, 1)))
 
 def mix(a, b, t): return "#" + "".join(f"{round(int(a[i:i+2], 16) * (1 - t) + int(b[i:i+2], 16) * t):02x}" for i in (1, 3, 5))
-# rmpc's gradients: GradA to GradT run through the accent's ramp, bright end first. Wave colours the spectrum from the bottom up.
-for i, c in enumerate("ABCDEFGHIJKLMNOPQRST"):
-    PAL["Grad" + c] = mix(PAL["RampC"], PAL["RampB"], i / 9.5) if i < 10 else mix(PAL["RampB"], PAL["RampA"], (i - 9.5) / 9.5)
-PAL |= {"WaveLow": mix(PAL["Pepper"], PAL["RampA"], .8), "WaveMid": mix(PAL["Pepper"], PAL["RampB"], .85), "WaveHigh": PAL["RampC"]}
-write("rmpc.ron", (ROOT / "build-rmpc-base.ron").read_text())    # the layout and colours are in that file
+# rmpc's gradient, from left to right on the tab name, the progress bar and the spectrum. Dim is the part of the song still to come.
+# Wave is for an rmpc without our patch, which can only colour the spectrum from the bottom up.
+FADE = [PAL[n] for n in RMPC[ACCENT].split()]
+def fade(t): i = min(int(t * 2), 1); return mix(FADE[i], FADE[i + 1], t * 2 - i)
+PAL |= {"Fade" + n: c for n, c in zip("ABC", FADE)} | {"Dim" + n: mix(PAL["Pepper"], c, .30) for n, c in zip("ABC", FADE)}
+PAL |= {"WaveLow": mix(PAL["Pepper"], FADE[0], .8), "WaveMid": FADE[1], "WaveHigh": FADE[2]}
+def letters(m): return ", ".join(f'(kind: Text("{c}"), style: (fg: "{fade(i / (len(m[1]) - 1))}", modifiers: "Bold"))' for i, c in enumerate(m[1]))
+write("rmpc.ron", re.sub(r'"letters:([^"]+)"', letters, (ROOT / "build-rmpc-base.ron").read_text()))    # the layout and colours are in that file
 
 # The code preview colours reuse the structure of Catppuccin's tmTheme (MIT, licence copied alongside).
 MOCHA = {"#89b4fa": "$Hazy", "#94e2d5": "$Bok", "#f9e2af": "$Zest", "#1e1e2e": "$Pepper", "#f5c2e7": "$Dolly", "#f38ba8": "$Coral", "#a6e3a1": "$Guac",

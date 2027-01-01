@@ -7,7 +7,9 @@
     theme: "charm",
     cache_dir: None,
     lyrics_dir: "~/Music",
-    on_song_change: None,
+    on_song_change: ["~/.config/rmpc/lyrics"],        // gets the lyrics that Dux has found
+    exec_on_song_change_at_start: true,
+    on_resize: ["~/.config/rmpc/fit"],                // picks the layout for the window
     volume_step: 5,
     max_fps: 30,
     scrolloff: 0,
@@ -153,14 +155,14 @@
         album_date_tags: [Date],
     ),
     // The number keys follow this order. rmpc knows a tab by its full name, icon included: keep the keys above and lyrics-toggle in step.
-    // "queue_view", "lyrics_view" and "heading" come from the theme.
+    // "queue_view", "lyrics_view", "tab_name" and "heading" come from the theme. The width of each "tab_name" is the length of the name plus 5.
     tabs: [
         (name: "󰲹  Queue", pane: Component("queue_view")),
         (name: "󰯂  Lyrics", pane: Component("lyrics_view")),
         (
             name: "󰀥  Albums",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "14", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
                 (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
                     (group_by: [[Album]], format: [(kind: Text("󰀥  ")), (kind: Property(Album), default: (kind: Text("No album")))]),
@@ -170,7 +172,7 @@
         (
             name: "󰠃  Artists",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "15", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
                 (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
                     (group_by: [[Artist]], format: [(kind: Text("󰠃  ")), (kind: Property(Artist), default: (kind: Text("No artist")))]),
@@ -185,7 +187,7 @@
         (
             name: "󰉋  Directories",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "19", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
                 (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Directories)), (size: "2", pane: Pane(Empty()))])),
             ]),
@@ -193,7 +195,7 @@
         (
             name: "󰡉  Album Artists",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "21", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
                 (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Browser(levels: [
                     (group_by: [[AlbumArtist]], format: [(kind: Text("󰡉  ")), (kind: Property(AlbumArtist), default: (kind: Text("No album artist")))]),
@@ -208,7 +210,7 @@
         (
             name: "󰲸  Playlists",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "17", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
                 (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Playlists)), (size: "2", pane: Pane(Empty()))])),
             ]),
@@ -216,9 +218,9 @@
         (
             name: "󰍉  Search",
             pane: Split(direction: Vertical, panes: [
-                (size: "1", pane: Component("heading")),
+                (size: "1", pane: Split(direction: Horizontal, panes: [(size: "14", pane: Component("tab_name")), (size: "100%", pane: Component("heading"))])),
                 (size: "1", pane: Pane(Empty())),
-                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "100%", pane: Pane(Search)), (size: "2", pane: Pane(Empty()))])),
+                (size: "100%", pane: Split(direction: Horizontal, panes: [(size: "1", pane: Pane(Empty())), (size: "100%", pane: Pane(Search)), (size: "2", pane: Pane(Empty()))])),
             ]),
         ),
     ],

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Gives rmpc the lyrics that Dux shows. rmpc only reads .lrc files, while Dux looks songs up online and keeps what it finds.
+This asks Dux for the current song, saves the answer as an .lrc file in ~/.cache/rmpc/lyrics and tells rmpc about it.
+  lyrics           on every song change (on_song_change in config.ron): only takes what Dux already has, and waits a little for it
+  lyrics --search  when L is pressed on a song without lyrics: lets Dux search its lyrics providers, as its own player does
+--search exits with 0 when there are lyrics, 1 when there are none and 2 when they have no timing, which rmpc needs."""
+import glob, hashlib, json, os, socket, subprocess, sys, time
+from pathlib import Path
+env, search = os.environ, "--search" in sys.argv
+CACHE = Path(env.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rmpc/lyrics"
+SETTINGS = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dms/settings.json"
+
+def song():
+    """The current song from MPD, with every artist. rmpc's own variables only hold the last one."""
+    with socket.create_connection((env.get("MPD_HOST", "127.0.0.1"), int(env.get("MPD_PORT", 6600))), 3) as s:
+        f = s.makefile("rw", encoding="utf-8"); f.readline(); f.write("currentsong\n"); f.flush(); tags = {}
+        for line in f:
+            if line.startswith(("OK", "ACK")): return tags
+            k, _, v = line.rstrip("\n").partition(": "); tags.setdefault(k, []).append(v)
+    return tags
+
+def ask(**query):
+    """One lyrics request to Dux. Sources switched off in its settings stay off."""
+    try: chosen = json.loads(SETTINGS.read_text()).get("mediaLyricsProviders")
+    except (OSError, ValueError): chosen = None
+    if chosen: query["providers"] = [p["id"] for p in chosen if p.get("enabled")]
+    for path in glob.glob(f"{env.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')}/dms-*.sock"):
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(30); s.connect(path); f = s.makefile("rw", encoding="utf-8")
+                f.write(json.dumps({"id": 1, "method": "lyrics.get", "params": query}) + "\n"); f.flush()
+                for line in f:
+                    if (reply := json.loads(line)).get("id") == 1: return reply.get("result") or {}
+        except (OSError, ValueError): pass
+    return {}
+
+def done(code):
+    sys.exit(code if search else 0)          # rmpc shows an error when its song-change command fails, and no lyrics is not an error
+def tell(path): subprocess.run(["/usr/bin/rmpc", "remote", "--pid", env["PID"], "indexlrc", "--path", str(path)], check=False)
+
+try: now = song()
+except OSError: done(1)
+if not now.get("Title") or not now.get("Artist") or env.get("HAS_LRC") == "true": done(0 if env.get("HAS_LRC") == "true" else 1)
+file, title, artists, album, length = now["file"][0], now["Title"][-1], now["Artist"], now.get("Album", [""])[-1], float(now.get("duration", ["0"])[0])
+out = CACHE / (hashlib.sha256("\0".join((artists[-1], title, album, str(round(length)))).encode()).hexdigest()[:24] + ".lrc")
+if out.exists(): tell(out); sys.exit(0)
+
+untimed = False
+for wait in [0] if search else [1, 2, 4, 8, 15]:
+    time.sleep(wait)
+    if wait and song().get("file") != [file]: done(1)             # another song has started, which has its own run of this script
+    found = ask(title=title, artist=", ".join(artists), album=album, duration=round(length), fileUrl="", allowNetwork=search)
+    lines = [l for l in found.get("synced") or [] if isinstance(l.get("t"), (int, float)) and isinstance(l.get("x"), str)]
+    if lines: break
+    untimed = untimed or bool((found.get("plain") or "").strip())
+else: done(2 if untimed else 1)
+
+stamp = lambda t: f"{int(t // 60):02}:{t % 60:05.2f}"
+tag = lambda v: " ".join(v.split())
+head = [f"[ar:{tag(artists[-1])}]", f"[ti:{tag(title)}]", *([f"[al:{tag(album)}]"] if album else []), f"[length:{int(length // 60):02}:{int(length % 60):02}]"]
+CACHE.mkdir(parents=True, exist_ok=True)
+part = out.with_suffix(f".{os.getpid()}"); part.write_text("\n".join(head + [f"[{stamp(round(l['t'], 2))}]{tag(l['x'])}" for l in sorted(lines, key=lambda l: l["t"])]) + "\n"); part.replace(out)
+tell(out)

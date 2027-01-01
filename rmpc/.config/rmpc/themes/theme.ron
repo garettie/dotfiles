@@ -238,6 +238,7 @@
             ),
         "lyrics_view": Split(direction: Vertical, panes: [(size: "100%", borders: "ALL", border_symbols: Rounded, pane: Pane(Lyrics))]),
         "heading": Pane(Empty()),
+        "tab_name": Pane(Empty()),
         "state": Pane(Property(
             content: [
                 (kind: Text("["), style: (fg: "#f6c177", modifiers: "Bold")),

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Builds rmpc with gradient.patch and puts it in ~/.local/lib/rmpc. The patch adds gradients to the progress bar, the volume slider and the
+# spectrum, makes rmpc redraw right after a resize (it waits up to a second otherwise) and stops a late cover from erasing text. It uses the
+# source of the version in /usr/bin. ~/.local/bin/rmpc starts the result as long as the versions match, so run this again after an update of
+# rmpc. Needs cargo. Delete ~/.local/lib/rmpc to go back to the normal rmpc.
+set -eu
+here=$(dirname "$(readlink -f "$0")") to=$HOME/.local/lib/rmpc
+full=$(/usr/bin/rmpc --version) version=$(/usr/bin/rmpc --version | cut -d' ' -f2)
+work=$(mktemp -d "${TMPDIR:-/var/tmp}/rmpc-build.XXXXXX"); trap 'rm -rf "$work"' EXIT
+echo "Downloading rmpc $version"
+curl -fsSL "https://github.com/mierak/rmpc/archive/refs/tags/v$version.tar.gz" | tar -xz -C "$work" --strip-components=1
+cd "$work"
+patch -p1 --no-backup-if-mismatch < "$here/gradient.patch" || { echo "The patch does not fit rmpc $version, so the normal rmpc stays in use." >&2; exit 1; }
+nice cargo build --release --locked -p rmpc
+mkdir -p "$to"; strip -o "$to/rmpc.new" target/release/rmpc; mv "$to/rmpc.new" "$to/rmpc"; echo "$full" > "$to/version"
+echo "Done. Start rmpc again to use it."

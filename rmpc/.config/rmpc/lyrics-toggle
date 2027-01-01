@@ -1,9 +1,18 @@
 #!/bin/sh
 # Swaps the queue for the lyrics and back. Bound to L in config.ron; rmpc sets PID, FILE and HAS_LRC.
+# The messages take the place of the progress bar, which has room for 18 characters in a half-width window.
 remote() { rmpc remote --pid "$PID" "$@"; }
 case $(remote query activetab) in
-  *Lyrics*) remote switchtab "󰲹  Queue" ;;
-  *) if [ "$HAS_LRC" = true ]; then remote switchtab "󰯂  Lyrics"
-     elif [ -n "$FILE" ]; then remote status "No lyrics for this song"
-     else remote status "Nothing is playing"; fi ;;
+  *Lyrics*) remote switchtab "󰲹  Queue"; exit ;;
 esac
+[ -n "$FILE" ] || { remote status "Nothing playing"; exit; }
+if [ "$HAS_LRC" != true ]; then
+  remote status --timeout 20000 "Finding lyrics"
+  "$(dirname "$(readlink -f "$0")")/lyrics" --search
+  case $? in
+    0) remote status --timeout 1 " " ;;
+    2) remote status "Lyrics not timed"; exit ;;
+    *) remote status "No lyrics found"; exit ;;
+  esac
+fi
+remote switchtab "󰯂  Lyrics"

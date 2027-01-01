@@ -48,6 +48,9 @@ INSTALL = {
     "fish-charm.fish": CFG / "fish/conf.d/charm.fish",
 }
 
+# Every Claude Code profile (~/.claude and any other ~/.claude-NAME) gets the theme. Open sessions notice when the file changes.
+CLAUDES, CLAUDE_THEME = [p.parent for p in sorted(HOME.glob(".claude*/settings.json"))], "custom:crush"
+
 def wall_name(accent, look): return f"{accent}-raw" if look == "raw" else accent
 def wall(name):
     own = OWN_WALLS / f"{name}.png"; accent, raw = name.removesuffix("-raw"), name.endswith("-raw")
@@ -56,6 +59,7 @@ def wall(name):
 def installs(accent):
     """Every file to put in place, as (source, target)."""
     return ([(FILES / accent / src, dst) for src, dst in INSTALL.items()] + [(wall(n), dst) for n, dst in WALLS.items()]
+            + [(FILES / accent / "claude.json", d / "themes/crush.json") for d in CLAUDES]
             + [(ROOT / "plugin" / f, PLUGIN / f) for f in ("plugin.json", "CharmFollow.qml")])
 
 # Small edits in files you own: (file, original text, Charm text). Restoring swaps them back.
@@ -212,6 +216,25 @@ def flatpak_off(state):
         if read(p) != was["after"]: note(f"{app}: its Flatpak permissions changed since, left alone"); continue
         p.unlink() if was["before"] is None else save(p, was["before"])
 
+def claude_theme(d, value=None):
+    """The theme a Claude Code profile uses. With a value, change it first ("" removes the setting)."""
+    p = d / "settings.json"
+    try: data = json.loads(read(p) or "{}")
+    except ValueError: note(f"{p} is not valid JSON, left alone"); return None
+    if value is not None and data.get("theme", "") != value:
+        data.pop("theme", None) if value == "" else data.__setitem__("theme", value)
+        save(p, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    return data.get("theme", "")
+def claude_on(state):
+    before = state.setdefault("claude_before", {})
+    for d in CLAUDES:
+        if str(d) not in before and (now := claude_theme(d)) is not None: before[str(d)] = now
+    STATE.write_text(json.dumps(state, indent=1))
+    for d in CLAUDES: claude_theme(d, CLAUDE_THEME)
+def claude_off(state):
+    for d, was in state.get("claude_before", {}).items():
+        if claude_theme(Path(d)) == CLAUDE_THEME: claude_theme(Path(d), was)
+
 def plugin_on(updated=False):
     if plugin_enabled():
         if updated: dux("plugins", "reload", PLUGIN_ID)
@@ -253,6 +276,13 @@ def put(pairs, state):
         data = src.read_bytes()
         if not dst.exists() or dst.read_bytes() != data: dst.write_bytes(data); changed.add(str(dst))
     return changed
+def take_back(state):
+    """Remove the files that were put in place. A file of yours that one of them replaced comes back from original/."""
+    for f in map(Path, state["created"]):
+        f.unlink(missing_ok=True); mine = ORIG / f.relative_to(HOME)
+        if mine.is_file(): f.write_bytes(mine.read_bytes()); continue
+        try: f.parent.rmdir()                        # only succeeds on folders that are now empty
+        except OSError: pass
 def show(picture, redraw):
     if redraw: dux("wallpaper", "clear")             # the picture changed but not its path, so make Dux load it again
     dux("wallpaper", "set", str(picture))
@@ -295,6 +325,7 @@ def apply(mode, accent, look, wallpaper):
     if HYPR_LINE.strip() not in text: save(p, text.rstrip("\n") + "\n" + HYPR_LINE)
     gsettings("accent-color", ACCENTS[accent])
     flatpak_on(state)
+    claude_on(state)
     dux_set(COLOURS)
     dux_set(style(mode, look, state["dux_before"]))
     state |= {"mode": mode, "accent": accent}; STATE.write_text(json.dumps(state, indent=1))
@@ -351,10 +382,8 @@ def restore():
         if (get_key(read(CFG / rel), key) or "").startswith("Charm-"): set_key(rel, key, get_key(read(ORIG / ".config" / rel), key))
     if state.get("icons_before") and gsettings("icon-theme").startswith("Charm-"): gsettings("icon-theme", state["icons_before"])
     if state.get("accent_before"): gsettings("accent-color", state["accent_before"])
-    for f in map(Path, state["created"]):
-        f.unlink(missing_ok=True)
-        try: f.parent.rmdir()                        # only succeeds on folders that are now empty
-        except OSError: pass
+    claude_off(state)
+    take_back(state)
     for d in (CFG / "dms/charm", PLUGIN.parent):
         try: d.rmdir()
         except OSError: pass
@@ -384,6 +413,7 @@ def status():
         checks += [(f"~/.config/{r}", n in (read(CFG / r) or "")) for r, _, n in EDITS + (FONT_EDITS if mode == "full" else [])]
         checks += [("GTK font", gsettings("font-name") == (f"{FONT} 11" if mode == "full" else state["font_before"]))]
         checks += [("Hyprland loads charm.lua", HYPR_LINE.strip() in read(CFG / "hypr/hyprland.lua")), ("GTK 4 loads charm.css", read(CFG / "gtk-4.0/gtk.css") == GTK4)]
+        checks += [(f"Claude Code theme in {d.name}", claude_theme(d) == CLAUDE_THEME) for d in CLAUDES]
         checks += [(f"Flatpak {a}", read(OVERRIDES / a) == w["after"]) for a, w in state.get("flatpak", {}).items()]
         icons = f"Charm-{state.get('accent', 'purple')}"
         checks += [(f"icons in {r}", get_key(read(CFG / r), k) == icons) for r, k in ICON_KEYS] + [("icon theme", gsettings("icon-theme") == icons), (f"{icons} is installed", (ICON_DIR / icons / "index.theme").exists())]

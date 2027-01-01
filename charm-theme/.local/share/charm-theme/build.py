@@ -393,5 +393,25 @@ write("fish-charm.fish", "# Charm colours for gum and glow - made by charm-theme
       + "set -gx GLAMOUR_STYLE ~/.config/glow/charm.json\n")
 write("glow.yml", "# made by charm-theme\nstyle: \"~/.config/glow/charm.json\"\nmouse: false\npager: false\nwidth: 100\n")
 
+# ---------------------------------------------------------------- Claude Code
+# Code inside its diffs is always Monokai. The dark-ansi base would use the colours from kitty there, but turns added and removed lines the same grey.
+tint = lambda c, t, base="Pepper": mix(PAL[base], PAL[c], t)
+CLAUDE = dict(
+    claude="$Accent", claudeShimmer="$Second", clawd_body="$Accent", clawd_background="$Pepper",
+    text="$Sash", inverseText="$Pepper", inactive="$Steam", inactiveShimmer="$Steep", subtle="$Squid",
+    suggestion="$Accent", permission="$Tint", permissionShimmer="$Butter", remember="$Malibu",
+    success="$Guac", error="$Coral", warning="$Zest", warningShimmer="$Butter", merged="$Violet",
+    promptBorder="$Strong", promptBorderShimmer="$Accent", planMode="$Malibu", autoAccept="$Orchid", bashBorder="$Tuna",
+    ide="$Sardine", fastMode="$Tang", fastModeShimmer="$Yam", effortUltra="$Mochi",
+    diffAdded=tint("Guac", .15), diffAddedDimmed=tint("Guac", .08), diffAddedWord=tint("Guac", .36),
+    diffRemoved=tint("Coral", .15), diffRemovedDimmed=tint("Coral", .08), diffRemovedWord=tint("Coral", .36),
+    userMessageBackground=tint("Strong", .18, "BBQ"), userMessageBackgroundHover=tint("Strong", .30, "BBQ"), selectionBg="$Strong",
+    bashMessageBackgroundColor="$BBQ", memoryBackgroundColor="$BBQ", composerSidebarBackground="$BBQ",
+    rate_limit_fill="$Accent", rate_limit_empty="$Char", briefLabelYou="$Tint", briefLabelClaude="$Accent")
+CLAUDE |= {f"{k}_FOR_SUBAGENTS_ONLY": "$" + v for k, v in dict(red="Coral", blue="Malibu", green="Guac", yellow="Zest", purple="Orchid", orange="Tang", pink="Cheeky", cyan="Turtle").items()}
+for k, v in dict(red="Coral Salmon", orange="Tang Yam", yellow="Mustard Zest", green="Guac Julep", blue="Malibu Sardine", indigo="Hazy Anchovy", violet="Violet Mauve").items():
+    CLAUDE[f"rainbow_{k}"], CLAUDE[f"rainbow_{k}_shimmer"] = ("$" + c for c in v.split())
+write("claude.json", json.dumps({"name": "Crush", "base": "dark", "overrides": CLAUDE}, indent=2) + "\n")
+
 left = [str(p.relative_to(OUT)) for p in OUT.rglob("*") if p.is_file() and p.suffix != ".png" and re.search(r"\$[A-Z][a-z]+", p.read_text())]
 print(f"{ACCENT}: built", sum(p.is_file() for p in OUT.rglob("*")), "files;", "unresolved: " + ", ".join(left) if left else "all colours resolved")
